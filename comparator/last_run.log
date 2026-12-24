@@ -1,0 +1,70 @@
+Resolving dependencies
+Building LinearStatisticsChallenge
+⚠ [18399/18401] Replayed LinearStatisticsChallenge
+warning: LinearStatisticsChallenge.lean:795:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:803:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:809:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:837:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:852:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:859:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:866:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:872:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:908:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:941:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:975:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:982:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1002:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1009:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1017:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1025:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1033:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1068:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1080:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1090:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1130:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1165:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1170:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1180:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1186:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1192:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1205:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1214:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1223:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1255:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1260:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1271:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1277:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1285:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1316:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1321:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1493:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1547:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1571:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1616:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1624:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1634:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1642:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1649:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1680:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1713:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1726:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1763:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1771:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1780:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1790:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1822:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1827:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1832:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1847:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1852:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1856:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1862:8: declaration uses `sorry`
+warning: LinearStatisticsChallenge.lean:1870:8: declaration uses `sorry`
+Build completed successfully (18401 jobs).
+Exporting #[Quot, Quot.mk, Quot.lift, Quot.ind, LinearStatistics.ae_tendsto_ballDiscrepancy, LinearStatistics.exists_harmonicSeminormSq_equiv, LinearStatistics.tendsto_evariance_harmonicEnsemble, LinearStatistics.exists_lintegral_enorm_sub_le, LinearStatistics.tendsto_map_harmonicEnsemble_gaussianReal, LinearStatistics.tendsto_evariance_countIn_harmonicEnsemble_spherePerimeter, LinearStatistics.tendsto_evariance_countIn_harmonicEnsemble, LinearStatistics.tendsto_sphereInteraction, LinearStatistics.tendsto_sphereInteraction_one, LinearStatistics.tendsto_sphereInteraction_one_of_isSphereWeakGradient, LinearStatistics.tendsto_evariance_sphericalEnsemble, LinearStatistics.tendsto_evariance_countIn_sphericalEnsemble, LinearStatistics.tendsto_varianceForm_ginibreKernel, LinearStatistics.tendsto_varianceForm_ginibreKernel_indicator, LinearStatistics.tendsto_evariance_ginibre, LinearStatistics.tendsto_evariance_pointStat_ginibre, LinearStatistics.tendsto_evariance_count_ginibre, LinearStatistics.tendsto_interaction, LinearStatistics.tendsto_interaction_one, LinearStatistics.tendsto_interaction_of_weak, LinearStatistics.tendsto_interaction_one_of_weak, LinearStatistics.tendsto_interaction_asympRadial, LinearStatistics.tendsto_interaction_one_asympRadial, LinearStatistics.tendsto_interaction_one_asympRadial_of_isWeakGradient, LinearStatistics.tendsto_evariance_finiteGinibreEnsemble, LinearStatistics.tendsto_evariance_countIn_finiteGinibreEnsemble, LinearStatistics.tendsto_varianceForm_besselKernel, LinearStatistics.tendsto_evariance_bessel, LinearStatistics.tendsto_evariance_count_bessel, LinearStatistics.exists_lintegral_mul_kernel_le, LinearStatistics.exists_lintegral_mul_kernel_le_riemannian, LinearStatistics.sphereInteraction_le, LinearStatistics.sphereInteraction_one_le, LinearStatistics.tendsto_sphericalMass_one, LinearStatistics.tendsto_sphericalMass_two, LinearStatistics.isSphereMollifier_sphericalMollifier, LinearStatistics.isRadialMollifier_ginibreMollifier, LinearStatistics.isAsympRadialMollifier_finiteGinibreMollifier, LinearStatistics.perimeter_eq_euclideanHausdorffMeasure, LinearStatistics.spherePerimeter_eq_euclideanHausdorffMeasure, LinearStatistics.evariance_linStat_dppMeasure, LinearStatistics.evariance_pointStat, LinearStatistics.isCentredStat_pointStat, LinearStatistics.exists_isCentredStat, LinearStatistics.IsCentredStat.evariance_eq, LinearStatistics.tendsto_integral_exp_linStat, LinearStatistics.lintegral_enorm_inner_rpow, LinearStatistics.isProjectionKernel_harmonicKernel, LinearStatistics.hasTrace_harmonicKernel, LinearStatistics.isProjectionKernel_sphericalKernel, LinearStatistics.hasTrace_sphericalKernel, LinearStatistics.norm_sphericalKernel_sq, LinearStatistics.isProjectionKernel_ginibreKernel, LinearStatistics.norm_ginibreKernel, LinearStatistics.isProjectionKernel_finiteGinibreKernel, LinearStatistics.hasTrace_finiteGinibreKernel, LinearStatistics.isProjectionKernel_besselKernel, LinearStatistics.besselKernel_eq_integral, LinearStatistics.besselKernel_one, propext, Quot.sound, Classical.choice, Nat.add, Nat.sub, Nat.mul, Nat.pow, Nat.gcd, Nat.div, Nat.mod, Nat.beq, Nat.ble, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight, String.ofList, Char.ofNat, List, eagerReduce, Nat, String, String.mk, Char, optParam, autoParam, semiOutParam, outParam] from LinearStatisticsChallenge
+Building LinearStatisticsSolution
+Build completed successfully (23914 jobs).
+Exporting #[Quot, Quot.mk, Quot.lift, Quot.ind, LinearStatistics.ae_tendsto_ballDiscrepancy, LinearStatistics.exists_harmonicSeminormSq_equiv, LinearStatistics.tendsto_evariance_harmonicEnsemble, LinearStatistics.exists_lintegral_enorm_sub_le, LinearStatistics.tendsto_map_harmonicEnsemble_gaussianReal, LinearStatistics.tendsto_evariance_countIn_harmonicEnsemble_spherePerimeter, LinearStatistics.tendsto_evariance_countIn_harmonicEnsemble, LinearStatistics.tendsto_sphereInteraction, LinearStatistics.tendsto_sphereInteraction_one, LinearStatistics.tendsto_sphereInteraction_one_of_isSphereWeakGradient, LinearStatistics.tendsto_evariance_sphericalEnsemble, LinearStatistics.tendsto_evariance_countIn_sphericalEnsemble, LinearStatistics.tendsto_varianceForm_ginibreKernel, LinearStatistics.tendsto_varianceForm_ginibreKernel_indicator, LinearStatistics.tendsto_evariance_ginibre, LinearStatistics.tendsto_evariance_pointStat_ginibre, LinearStatistics.tendsto_evariance_count_ginibre, LinearStatistics.tendsto_interaction, LinearStatistics.tendsto_interaction_one, LinearStatistics.tendsto_interaction_of_weak, LinearStatistics.tendsto_interaction_one_of_weak, LinearStatistics.tendsto_interaction_asympRadial, LinearStatistics.tendsto_interaction_one_asympRadial, LinearStatistics.tendsto_interaction_one_asympRadial_of_isWeakGradient, LinearStatistics.tendsto_evariance_finiteGinibreEnsemble, LinearStatistics.tendsto_evariance_countIn_finiteGinibreEnsemble, LinearStatistics.tendsto_varianceForm_besselKernel, LinearStatistics.tendsto_evariance_bessel, LinearStatistics.tendsto_evariance_count_bessel, LinearStatistics.exists_lintegral_mul_kernel_le, LinearStatistics.exists_lintegral_mul_kernel_le_riemannian, LinearStatistics.sphereInteraction_le, LinearStatistics.sphereInteraction_one_le, LinearStatistics.tendsto_sphericalMass_one, LinearStatistics.tendsto_sphericalMass_two, LinearStatistics.isSphereMollifier_sphericalMollifier, LinearStatistics.isRadialMollifier_ginibreMollifier, LinearStatistics.isAsympRadialMollifier_finiteGinibreMollifier, LinearStatistics.perimeter_eq_euclideanHausdorffMeasure, LinearStatistics.spherePerimeter_eq_euclideanHausdorffMeasure, LinearStatistics.evariance_linStat_dppMeasure, LinearStatistics.evariance_pointStat, LinearStatistics.isCentredStat_pointStat, LinearStatistics.exists_isCentredStat, LinearStatistics.IsCentredStat.evariance_eq, LinearStatistics.tendsto_integral_exp_linStat, LinearStatistics.lintegral_enorm_inner_rpow, LinearStatistics.isProjectionKernel_harmonicKernel, LinearStatistics.hasTrace_harmonicKernel, LinearStatistics.isProjectionKernel_sphericalKernel, LinearStatistics.hasTrace_sphericalKernel, LinearStatistics.norm_sphericalKernel_sq, LinearStatistics.isProjectionKernel_ginibreKernel, LinearStatistics.norm_ginibreKernel, LinearStatistics.isProjectionKernel_finiteGinibreKernel, LinearStatistics.hasTrace_finiteGinibreKernel, LinearStatistics.isProjectionKernel_besselKernel, LinearStatistics.besselKernel_eq_integral, LinearStatistics.besselKernel_one, propext, Quot.sound, Classical.choice, Nat.add, Nat.sub, Nat.mul, Nat.pow, Nat.gcd, Nat.div, Nat.mod, Nat.beq, Nat.ble, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight, String.ofList, Char.ofNat, List, eagerReduce, Nat, String, String.mk, Char, optParam, autoParam, semiOutParam, outParam] from LinearStatisticsSolution
+Running Lean default kernel on solution
+Lean default kernel accepts the solution
+Your solution is okay!
