@@ -26,6 +26,8 @@ public import LinearStatistics.SphereBoundary
 public import LinearStatistics.SphereBoundary.PullBack
 public import LinearStatistics.SphereBoundary.Stereo
 public import LinearStatistics.SphereCalculus
+public import LinearStatistics.SphereCalculus.Prelim
+public import LinearStatistics.SphereCalculus.Rotations
 public import LinearStatistics.SphereGeometry
 public import LinearStatistics.SphericalEnsemble
 public import LinearStatistics.Variance
