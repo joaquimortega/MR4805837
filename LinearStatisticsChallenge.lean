@@ -1538,9 +1538,9 @@ variable {d : ℕ} {M : Type*} [MetricSpace M] [MeasurableSpace M] [BorelSpace M
     (fun x : M ↦ TangentSpace (𝓡 d) x)]
   [CompactSpace M] [IsRiemannianManifold (𝓡 d) M]
 
-/-- **Proposition 2.1**: let `M` be a compact Riemannian manifold of dimension `d ≥ 1` with volume
-`V`, and let `φ₀, φ₁, …` be an orthonormal basis of eigenfunctions of the Laplacian. Let `X_k` be
-drawn from the harmonic ensemble of frequency `L_k ≥ 0`: the determinantal process for the
+/-- **Proposition 2.1**: let `M` be a compact connected Riemannian manifold of dimension `d ≥ 1`
+with volume `V`, and let `φ₀, φ₁, …` be an orthonormal basis of eigenfunctions of the Laplacian. Let
+`X_k` be drawn from the harmonic ensemble of frequency `L_k ≥ 0`: the determinantal process for the
 normalized volume with the kernel of the functions of frequency at most `L_k`. If the numbers of
 points increase, the discrepancy of `X_k` tends to `0` almost surely. The variables `X_k` are
 defined on the same probability space, and their joint law is arbitrary. -/
@@ -1558,27 +1558,28 @@ end Discrepancy
 
 section QuadraticForms
 
-variable {d : ℕ} {M : Type*} [MetricSpace M] [MeasurableSpace M] [BorelSpace M]
-  [ChartedSpace (EuclideanSpace ℝ (Fin d)) M] [IsManifold (𝓡 d) ∞ M]
-  [RiemannianBundle (fun x : M ↦ TangentSpace (𝓡 d) x)]
-  [IsContMDiffRiemannianBundle (𝓡 d) ∞ (EuclideanSpace ℝ (Fin d))
-    (fun x : M ↦ TangentSpace (𝓡 d) x)]
-  [SecondCountableTopology M] [CompleteSpace M] [IsRiemannianManifold (𝓡 d) M]
-
-/-- **Proposition 2.14** for a complete Riemannian manifold of dimension `d` and volume `V`, where
-the balls of radius `r ≤ r₀` have volume at least `c r^d`. No condition on the injectivity radius is
-needed. -/
-theorem exists_lintegral_mul_kernel_le_riemannian {V : Measure M} (hV : IsRiemannianVolume d V)
-    {s : ℝ} (hs : 0 ≤ s) {c r₀ : ℝ} (hc : 0 < c) (hr₀ : 0 < r₀)
-    (hb : ∀ (x : M) (r : ℝ), 0 < r → r ≤ r₀ →
-      ENNReal.ofReal (c * r ^ d) ≤ V (Metric.ball x r)) :
-    ∃ C : ℝ, 0 < C ∧ ∀ (K : M → M → ℝ≥0∞) (Λ : ℝ≥0∞), Measurable (Function.uncurry K) →
+/-- **Proposition 2.14** for complete Riemannian manifolds of dimension `d`: if the balls of radius
+`r ≤ r₀` have volume at least `c r^d` and the integral of `K ≥ 0` on the rings of radius `r ≤ r₀` is
+at most `Λ r^{-2s}`, then the quadratic form of `K` at distances smaller than `2r₀` is bounded by
+the one of `d(x, y)^{-d-2s}` at distances smaller than `3r₀/2`. The constant depends only on `d`,
+`s` and `c`. No condition on the injectivity radius is needed. -/
+theorem exists_lintegral_mul_kernel_le_riemannian (d : ℕ) {s : ℝ} (hs : 0 ≤ s) {c : ℝ}
+    (hc : 0 < c) :
+    ∃ C : ℝ, 0 < C ∧ ∀ (M : Type*) [MetricSpace M] [MeasurableSpace M] [BorelSpace M]
+      [ChartedSpace (EuclideanSpace ℝ (Fin d)) M] [IsManifold (𝓡 d) ∞ M]
+      [RiemannianBundle (fun x : M ↦ TangentSpace (𝓡 d) x)]
+      [IsContMDiffRiemannianBundle (𝓡 d) ∞ (EuclideanSpace ℝ (Fin d))
+        (fun x : M ↦ TangentSpace (𝓡 d) x)]
+      [SecondCountableTopology M] [CompleteSpace M] [IsRiemannianManifold (𝓡 d) M]
+      (V : Measure M), IsRiemannianVolume d V → ∀ r₀ : ℝ, 0 < r₀ →
+      (∀ (x : M) (r : ℝ), 0 < r → r ≤ r₀ → ENNReal.ofReal (c * r ^ d) ≤ V (Metric.ball x r)) →
+      ∀ (K : M → M → ℝ≥0∞) (Λ : ℝ≥0∞), Measurable (Function.uncurry K) →
       (∀ x y, K x y = K y x) →
       (∀ x r, 0 < r → r ≤ r₀ → ∫⁻ y in Metric.ball x (2 * r) \ Metric.ball x r, K x y ∂V ≤
         Λ * ENNReal.ofReal (r ^ (-(2 * s)))) →
       ∀ g : M → ℝ, Measurable g →
         ∫⁻ x, ∫⁻ y in Metric.ball x (2 * r₀), ‖g x - g y‖ₑ ^ 2 * K x y ∂V ∂V ≤
-          ENNReal.ofReal C * Λ * ∫⁻ x, ∫⁻ y, ‖g x - g y‖ₑ ^ 2 /
+          ENNReal.ofReal C * Λ * ∫⁻ x, ∫⁻ y in Metric.ball x (3 / 2 * r₀), ‖g x - g y‖ₑ ^ 2 /
             ENNReal.ofReal (dist x y ^ (d + 2 * s)) ∂V ∂V := by
   sorry
 

@@ -360,7 +360,8 @@ section QuadraticForms
 at most `Λ r^{-2s}`, then the quadratic form of `K` at distances smaller than `2r₀` is bounded by
 the one of `d(x, y)^{-d-2s}` at distances smaller than `3r₀/2`. The constant depends only on `d`,
 `s` and `c`. No condition on the injectivity radius is needed. -/
-theorem exists_lintegral_mul_kernel_le_riemannian (d : ℕ) {s : ℝ} (hs : 0 ≤ s) {c : ℝ} (hc : 0 < c) :
+theorem exists_lintegral_mul_kernel_le_riemannian (d : ℕ) {s : ℝ} (hs : 0 ≤ s) {c : ℝ}
+    (hc : 0 < c) :
     ∃ C : ℝ, 0 < C ∧ ∀ (M : Type*) [MetricSpace M] [MeasurableSpace M] [BorelSpace M]
       [ChartedSpace (EuclideanSpace ℝ (Fin d)) M] [IsManifold (𝓡 d) ∞ M]
       [RiemannianBundle (fun x : M ↦ TangentSpace (𝓡 d) x)]
