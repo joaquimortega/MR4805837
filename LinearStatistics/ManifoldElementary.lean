@@ -310,9 +310,9 @@ private lemma setOf_lam_le_eq_range {φ : ℕ → M → ℝ} {lam : ℕ → ℝ}
   ext i
   simp
 
-/-- **Proposition 2.1**: let `M` be a compact Riemannian manifold of dimension `d ≥ 1` with volume
-`V`, and let `φ₀, φ₁, …` be an orthonormal basis of eigenfunctions of the Laplacian. Let `X_k` be
-drawn from the harmonic ensemble of frequency `L_k ≥ 0`: the determinantal process for the
+/-- **Proposition 2.1**: let `M` be a compact connected Riemannian manifold of dimension `d ≥ 1`
+with volume `V`, and let `φ₀, φ₁, …` be an orthonormal basis of eigenfunctions of the Laplacian. Let
+`X_k` be drawn from the harmonic ensemble of frequency `L_k ≥ 0`: the determinantal process for the
 normalized volume with the kernel of the functions of frequency at most `L_k`. If the numbers of
 points increase, the discrepancy of `X_k` tends to `0` almost surely. The variables `X_k` are
 defined on the same probability space, and their joint law is arbitrary. -/
@@ -355,31 +355,49 @@ end Discrepancy
 
 section QuadraticForms
 
-variable {d : ℕ} {M : Type*} [MetricSpace M] [MeasurableSpace M] [BorelSpace M]
-  [ChartedSpace (EuclideanSpace ℝ (Fin d)) M] [IsManifold (𝓡 d) ∞ M]
-  [RiemannianBundle (fun x : M ↦ TangentSpace (𝓡 d) x)]
-  [IsContMDiffRiemannianBundle (𝓡 d) ∞ (EuclideanSpace ℝ (Fin d))
-    (fun x : M ↦ TangentSpace (𝓡 d) x)]
-  [SecondCountableTopology M] [CompleteSpace M] [IsRiemannianManifold (𝓡 d) M]
-
-/-- **Proposition 2.14** for a complete Riemannian manifold of dimension `d` and volume `V`, where
-the balls of radius `r ≤ r₀` have volume at least `c r^d`. No condition on the injectivity radius is
-needed. -/
-theorem exists_lintegral_mul_kernel_le_riemannian {V : Measure M} (hV : IsRiemannianVolume d V)
-    {s : ℝ} (hs : 0 ≤ s) {c r₀ : ℝ} (hc : 0 < c) (hr₀ : 0 < r₀)
-    (hb : ∀ (x : M) (r : ℝ), 0 < r → r ≤ r₀ →
-      ENNReal.ofReal (c * r ^ d) ≤ V (Metric.ball x r)) :
-    ∃ C : ℝ, 0 < C ∧ ∀ (K : M → M → ℝ≥0∞) (Λ : ℝ≥0∞), Measurable (Function.uncurry K) →
+/-- **Proposition 2.14** for complete Riemannian manifolds of dimension `d`: if the balls of radius
+`r ≤ r₀` have volume at least `c r^d` and the integral of `K ≥ 0` on the rings of radius `r ≤ r₀` is
+at most `Λ r^{-2s}`, then the quadratic form of `K` at distances smaller than `2r₀` is bounded by
+the one of `d(x, y)^{-d-2s}` at distances smaller than `3r₀/2`. The constant depends only on `d`,
+`s` and `c`. No condition on the injectivity radius is needed. -/
+theorem exists_lintegral_mul_kernel_le_riemannian (d : ℕ) {s : ℝ} (hs : 0 ≤ s) {c : ℝ} (hc : 0 < c) :
+    ∃ C : ℝ, 0 < C ∧ ∀ (M : Type*) [MetricSpace M] [MeasurableSpace M] [BorelSpace M]
+      [ChartedSpace (EuclideanSpace ℝ (Fin d)) M] [IsManifold (𝓡 d) ∞ M]
+      [RiemannianBundle (fun x : M ↦ TangentSpace (𝓡 d) x)]
+      [IsContMDiffRiemannianBundle (𝓡 d) ∞ (EuclideanSpace ℝ (Fin d))
+        (fun x : M ↦ TangentSpace (𝓡 d) x)]
+      [SecondCountableTopology M] [CompleteSpace M] [IsRiemannianManifold (𝓡 d) M]
+      (V : Measure M), IsRiemannianVolume d V → ∀ r₀ : ℝ, 0 < r₀ →
+      (∀ (x : M) (r : ℝ), 0 < r → r ≤ r₀ → ENNReal.ofReal (c * r ^ d) ≤ V (Metric.ball x r)) →
+      ∀ (K : M → M → ℝ≥0∞) (Λ : ℝ≥0∞), Measurable (Function.uncurry K) →
       (∀ x y, K x y = K y x) →
       (∀ x r, 0 < r → r ≤ r₀ → ∫⁻ y in Metric.ball x (2 * r) \ Metric.ball x r, K x y ∂V ≤
         Λ * ENNReal.ofReal (r ^ (-(2 * s)))) →
       ∀ g : M → ℝ, Measurable g →
         ∫⁻ x, ∫⁻ y in Metric.ball x (2 * r₀), ‖g x - g y‖ₑ ^ 2 * K x y ∂V ∂V ≤
-          ENNReal.ofReal C * Λ * ∫⁻ x, ∫⁻ y, ‖g x - g y‖ₑ ^ 2 /
+          ENNReal.ofReal C * Λ * ∫⁻ x, ∫⁻ y in Metric.ball x (3 / 2 * r₀), ‖g x - g y‖ₑ ^ 2 /
             ENNReal.ofReal (dist x y ^ (d + 2 * s)) ∂V ∂V := by
+  obtain ⟨C, hC, h⟩ := exists_lintegral_mul_kernel_le d hs hc
+  refine ⟨C, hC, fun M _ _ _ _ _ _ _ _ _ _ V hV r₀ hr₀ hb K Λ hKm hKs hK g hg ↦ ?_⟩
   obtain rfl := hV.eq_riemannianVolume
-  simpa only [finrank_euclideanSpace_fin] using
-    exists_lintegral_mul_kernel_le_manifold (𝓡 d) hs hc hr₀ (by simpa using hb)
+  have := TauCeti.Manifold.isGeodesicSpace_of_completeSpace (M := M) (𝓡 d)
+  have hball (x : M) (r : ℝ) : {y | dist x y < r} = Metric.ball x r := by
+    ext y
+    rw [mem_ofPred_eq, Metric.mem_ball, dist_comm]
+  have hring (x : M) (r : ℝ) : {y | r ≤ dist x y ∧ dist x y < 2 * r} =
+      Metric.ball x (2 * r) \ Metric.ball x r := by
+    ext y
+    rw [mem_ofPred_eq, Set.mem_sdiff, Metric.mem_ball, Metric.mem_ball, dist_comm y x, not_lt,
+      and_comm]
+  have hmid (x y : M) : ∃ z, dist x z = dist x y / 2 ∧ dist z y = dist x y / 2 := by
+    obtain ⟨z, h1, h2⟩ := TauCeti.IsGeodesicSpace.exists_dist_eq_dist_sub (x := x) (y := y)
+      (r := dist x y / 2) (by positivity) (by linarith [dist_nonneg (x := x) (y := y)])
+    exact ⟨z, h1, by rw [h2]; ring⟩
+  have key := h M (TauCeti.riemannianVolume (𝓡 d) M) dist continuous_dist.measurable
+    (fun _ _ ↦ dist_nonneg) (fun _ _ ↦ dist_eq_zero.1) dist_comm dist_triangle hmid r₀ hr₀
+    (fun x r hr hrr ↦ by rw [hball]; exact hb x r hr hrr) K Λ hKm hKs
+    (fun x r hr hrr ↦ by rw [hring]; exact hK x r hr hrr) g hg
+  simpa only [hball] using key
 
 end QuadraticForms
 
