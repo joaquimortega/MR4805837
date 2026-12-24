@@ -20,6 +20,7 @@ public import LinearStatistics.QuadraticForms
 public import LinearStatistics.Regularization
 public import LinearStatistics.RiemannLebesgue
 public import LinearStatistics.RoughHarmonic
+public import LinearStatistics.RoughHarmonic.Weight
 public import LinearStatistics.SmoothHarmonic
 public import LinearStatistics.SphereBoundary
 public import LinearStatistics.SphereBoundary.PullBack
