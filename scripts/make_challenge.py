@@ -9,7 +9,9 @@ Optional: "prefixes" (module prefixes whose definitions are copied; default: the
 lakefile, AnalysisToolkit and TauCeti), "also" (declarations to copy although no constant mentions
 them: coercions, which Lean unfolds), "config" (default comparator/config.json), "hidden" (definitions
 whose body is not exposed and that make the heights of others different: `check_constants.sh` shows
-`kind or height`; for the Hardy spaces of Tau Ceti, `["TauCeti.hardySubmodule"]`).
+`kind or height`; for the Hardy spaces of Tau Ceti, `["TauCeti.hardySubmodule"]`), "without" (`{module: [instances]}`: instances of
+Mathlib that the module does not import, or that are declared after it, and that Lean would find in the
+challenge file: they are switched off in the part of that module, so that its terms are the ones of the source).
 
 Run from the root of the paper, after building it (packages may be read-only).  The challenge file
 imports only Mathlib; it contains, in the order of the imports, the definitions of the paper, of
@@ -211,6 +213,12 @@ for r in out:
         where.setdefault(r[2], set()).add(int(r[3]))
 # One part for each module, with its definitions and its main theorems, as in the source.
 parts = [skeleton(m, need.get(m, set()), decls[m], where.get(m, set())) for m in order]
+for m, insts in cfg.get("without", {}).items():
+    if m not in order:
+        print(f'"without": nothing is copied from {m}')
+        continue
+    i = order.index(m)
+    parts[i] = parts[i].replace("\nsection\n", "\nsection\n\nattribute [-instance] " + " ".join(insts) + "\n", 1)
 copied = {user(r[2]) for r in out if r[0] == "need"} | set(cfg["theorems"])
 lib = {r[1] for r in out if r[0] == "lib"}
 parts = [tidy(only_copied(p, copied, lib)) for p in parts]

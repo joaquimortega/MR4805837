@@ -68,6 +68,8 @@ end
 
 end
 
+run_cmd Lean.modifyEnv (Lean.setDefHeightOverride · ``MeasureTheory.Measure.IsIntegerValued 0)
+
 run_cmd do
   let source := `TauCeti.MeasureTheory.Measure.PointMeasure.Basic
   Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
@@ -130,12 +132,16 @@ end
 
 end
 
+run_cmd Lean.modifyEnv (Lean.setDefHeightOverride · ``TauCeti.PointMeasure.toMeasure 0)
+
 run_cmd do
   let source := `TauCeti.Probability.Determinantal.PointProcess
   Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
   modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
 
 section
+
+attribute [-instance] CompleteLattice.toCompletePartialOrder
 
 public section
 
@@ -1224,6 +1230,8 @@ open scoped ENNReal NNReal ContDiff InnerProductSpace
 
 namespace LinearStatistics
 
+open TauCeti.Probability
+
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
   [MeasurableSpace E] [BorelSpace E] [Nontrivial E]
 
@@ -1713,6 +1721,8 @@ run_cmd do
   modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
 
 section
+
+attribute [-instance] IsManifold.one_of_two
 
 noncomputable section
 

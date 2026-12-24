@@ -1,5 +1,7 @@
 {"root": "LinearStatistics", "challenge": "LinearStatisticsChallenge", "solution": "LinearStatisticsSolution",
  "also": ["TauCeti.PointMeasure.instCoeOutMeasure"],
+ "hidden": ["MeasureTheory.Measure.IsIntegerValued", "TauCeti.PointMeasure.toMeasure"],
+ "without": {"TauCeti.Probability.Determinantal.PointProcess": ["CompleteLattice.toCompletePartialOrder"], "TauCeti.Geometry.Manifold.Riemannian.Laplacian": ["IsManifold.one_of_two"]},
  "theorems": [
   "LinearStatistics.ae_tendsto_discrepancy",
   "LinearStatistics.exists_harmonicSeminormSq_equiv",
