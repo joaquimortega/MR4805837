@@ -6,7 +6,8 @@
 CONFIG.json: {"root": "MyPaper", "challenge": "MyPaperChallenge", "solution": "MyPaperSolution",
               "theorems": ["MyPaper.main_theorem", …]}
 Optional: "prefixes" (module prefixes whose definitions are copied; default: the libraries of the
-lakefile, AnalysisToolkit and TauCeti), "config" (default comparator/config.json), "hidden" (definitions
+lakefile, AnalysisToolkit and TauCeti), "also" (declarations to copy although no constant mentions
+them: coercions, which Lean unfolds), "config" (default comparator/config.json), "hidden" (definitions
 whose body is not exposed and that make the heights of others different: `check_constants.sh` shows
 `kind or height`; for the Hardy spaces of Tau Ceti, `["TauCeti.hardySubmodule"]`).
 
@@ -190,7 +191,7 @@ def distinct_notations(text):
 # Everything is copied by position: the compiled files must be those of the present sources.
 if subprocess.run(["lake", "build", "--no-build", root], capture_output=True).returncode:
     sys.exit(f"{root} is not built, or not up to date: build it first")
-out = deps(root, prefixes, cfg["theorems"])
+out = deps(root, prefixes, [*cfg["theorems"], *("+" + n for n in cfg.get("also", []))])
 user = lambda name: re.sub(r"^_private\..*?\.0\.", "", name)
 need, lemmas = {}, []
 for r in out:

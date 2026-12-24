@@ -33,3 +33,10 @@ name = "BeurlingLandau"
 [lean_lib.leanOptions]
 weak.linter.mathlibStandardSet = true
 weak.linter.unusedVariables.analyzeTactics = true
+
+# Statements of the main theorems, importing only Mathlib, and the module that proves them (comparator).
+[[lean_lib]]
+name = "LinearStatisticsChallenge"
+
+[[lean_lib]]
+name = "LinearStatisticsSolution"

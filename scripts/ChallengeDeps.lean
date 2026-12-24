@@ -8,9 +8,10 @@ import Lean
 /-!
 Which definitions of the project and of its libraries do the statements of some theorems need?
 
-`lake env lean --run ChallengeDeps.lean ROOT PREFIX,PREFIX,… THEOREM…` loads the module `ROOT` and
+`lake env lean --run ChallengeDeps.lean ROOT PREFIX,PREFIX,… THEOREM… +NAME…` loads the module `ROOT` and
 follows the statements of the theorems through the types and values of the definitions that live in
-modules with one of the prefixes, and through the proofs that these definitions contain. It prints, separated by tabs:
+modules with one of the prefixes, and through the proofs that these definitions contain. The declarations `NAME` given with a `+` are needed
+too: for instance coercions, which the elaborator unfolds, so that no constant mentions them. It prints, separated by tabs:
 
 * `need KIND NAME MODULE FIRST LAST`: a declaration that is needed, with its lines;
 * `decl NAME MODULE FIRST LAST`: every declaration of the modules that appear above;
@@ -51,8 +52,10 @@ def kindOf : ConstantInfo → String
   | .ctorInfo _ => "constructor" | .defnInfo _ => "def" | _ => "other"
 
 unsafe def main (args : List String) : IO UInt32 := do
-  let root :: pre :: thms := args | throw <| IO.userError "usage: ROOT PREFIX,PREFIX,… THEOREM…"
+  let root :: pre :: names := args | throw <| IO.userError "usage: ROOT PREFIX,PREFIX,… THEOREM…"
   let prefixes := (pre.splitOn ",").map String.toName
+  let (extra, thms) := names.partition (·.startsWith "+")
+  let also := extra.map fun e ↦ (e.drop 1).toString.toName
   initSearchPath (← findSysroot)
   enableInitializersExecution
   let env ← importModules #[{ module := root.toName, importAll := true }] {} (loadExts := true)
@@ -63,7 +66,9 @@ unsafe def main (args : List String) : IO UInt32 := do
       let i ← env.getModuleIdxFor? n
       let m := env.header.moduleNames[i.toNat]!
       if prefixes.any (·.isPrefixOf m) then some m else none
-    let mut todo : Array Name := #[]
+    for n in also do
+      unless env.contains n do throwError "unknown declaration {n}"
+    let mut todo : Array Name := also.toArray
     let mut seen : NameSet := {}
     let mut needed : NameSet := {}
     let mut mods : NameSet := {}
