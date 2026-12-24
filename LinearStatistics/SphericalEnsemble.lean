@@ -14,14 +14,16 @@ public import AnalysisToolkit.Sphere.PolynomialKernel
 /-!
 # The spherical ensemble
 
-Lemma 2.16 and Theorems 2.5 and 2.6 of the paper.
+Lemma 2.16 and Theorems 2.5 and 2.6 of the paper: for the spherical ensemble on `𝕊²`,
+`Var (∑ f(x_i)) → ∫ |∇f|² dσ` and `Var (n_A) / √N → H¹(∂_* A) / (4 π √π)`.
 
-## Implementation notes
-
-* The orthonormal functions of the kernel are pulled back to the plane, where they are the
-  conjugates of the coordinates of `AnalysisToolkit.sphereCoherentVector`.
-* SIMPLIFICATION: the mollifiers have mass one as soon as `0 < C_{p,N} < ∞`, which follows from
-  the convergence of `C_{p,N}`; no separate study of the masses at finite `N` is needed.
+The kernel is a projection kernel because it is the kernel of an orthonormal family: the functions
+are pulled back to the plane, where they are the conjugates of the coordinates of
+`AnalysisToolkit.sphereCoherentVector`. The variance is then the quadratic form of the kernel,
+which is `C_{p,N}` times the interaction of the radial mollifiers `ϱ_{p,N}`, up to a power of `N`.
+Lemma 2.16 computes the limits of `C_{p,N}` by an integration by parts and dominated convergence,
+and the norm representations on the sphere (Proposition 2.15) give the two theorems. The
+mollifiers have mass one as soon as `0 < C_{p,N} < ∞`, which follows from the convergence.
 -/
 
 @[expose] public noncomputable section
@@ -34,96 +36,123 @@ namespace LinearStatistics
 
 /-! ### The kernel -/
 
-private theorem spinor_coherent_coord (x : Sph 2) :
+/-- The coordinates of a point of `𝕊²`. -/
+private lemma sum_sq_coords_sphere_two (x : Sph 2) :
     (x : Amb 2) 0 ^ 2 + (x : Amb 2) 1 ^ 2 + (x : Amb 2) 2 ^ 2 = 1 := by
   have h := EuclideanSpace.real_norm_sq_eq (x : Amb 2)
   rw [norm_eq_of_mem_sphere x, Fin.sum_univ_three] at h
   linarith
 
+/-- At the north pole the two other coordinates vanish. -/
+private lemma coords_eq_zero_of_pole (x : Sph 2) (hx : (x : Amb 2) 2 = 1) :
+    (x : Amb 2) 0 = 0 ∧ (x : Amb 2) 1 = 0 := by
+  have h := sum_sq_coords_sphere_two x
+  rw [hx] at h
+  have := sq_nonneg ((x : Amb 2) 0)
+  have := sq_nonneg ((x : Amb 2) 1)
+  exact ⟨pow_eq_zero_iff two_ne_zero |>.1 (by linarith),
+    pow_eq_zero_iff two_ne_zero |>.1 (by linarith)⟩
+
+/-- Off the north pole the third coordinate is smaller than one. -/
+private lemma one_sub_coord_pos (x : Sph 2) (hx : (x : Amb 2) 2 ≠ 1) : 0 < 1 - (x : Amb 2) 2 := by
+  have := sum_sq_coords_sphere_two x
+  have := sq_nonneg ((x : Amb 2) 0)
+  have := sq_nonneg ((x : Amb 2) 1)
+  have h2 : (x : Amb 2) 2 ≤ 1 := by nlinarith
+  exact sub_pos.2 (lt_of_le_of_ne h2 hx)
+
+/-- The modulus of the first component of the spinor. -/
+private lemma normSq_spinor_fst (x : Sph 2) :
+    Complex.normSq (spinor x).1 = (1 + (x : Amb 2) 2) / 2 := by
+  by_cases hx : (x : Amb 2) 2 = 1
+  · simp [spinor, hx]
+  have hu := one_sub_coord_pos x hx
+  have h := sum_sq_coords_sphere_two x
+  simp only [spinor, hx, ↓reduceIte]
+  rw [Complex.normSq_div, Complex.normSq_add_mul_I, Complex.normSq_ofReal,
+    Real.mul_self_sqrt (by positivity)]
+  have := hu.ne'
+  field_simp
+  linear_combination h
+
+/-- The Hopf map, away from the north pole. -/
+private lemma normSq_spinor_inner_of_ne (x y : Sph 2) (h2x : (x : Amb 2) 2 ≠ 1)
+    (h2y : (y : Amb 2) 2 ≠ 1) :
+    Complex.normSq ((spinor x).1 * (starRingEnd ℂ) (spinor y).1 +
+      (spinor x).2 * (starRingEnd ℂ) (spinor y).2) =
+      (1 + ((x : Amb 2) 0 * (y : Amb 2) 0 + (x : Amb 2) 1 * (y : Amb 2) 1 +
+        (x : Amb 2) 2 * (y : Amb 2) 2)) / 2 := by
+  have hx := sum_sq_coords_sphere_two x
+  have hy := sum_sq_coords_sphere_two y
+  have hu := one_sub_coord_pos x h2x
+  have hv := one_sub_coord_pos y h2y
+  have hsq (t : ℝ) (ht : 0 ≤ t) : √t * √t = t := Real.mul_self_sqrt ht
+  have hrew (u : ℝ) (hu : 0 < u) : (√(u / 2) : ℝ) = u / √(2 * u) := by
+    rw [eq_div_iff (Real.sqrt_pos.2 (by positivity)).ne', ← Real.sqrt_mul (by positivity),
+      show u / 2 * (2 * u) = u ^ 2 by ring, Real.sqrt_sq hu.le]
+  simp only [spinor, h2x, h2y, ↓reduceIte]
+  rw [hrew _ hu, hrew _ hv]
+  set a := (x : Amb 2) 0
+  set b := (x : Amb 2) 1
+  set c := (y : Amb 2) 0
+  set e := (y : Amb 2) 1
+  set u := 1 - (x : Amb 2) 2 with hu'
+  set v := 1 - (y : Amb 2) 2 with hv'
+  have hsu : 0 < √(2 * u) := Real.sqrt_pos.2 (by positivity)
+  have hsv : 0 < √(2 * v) := Real.sqrt_pos.2 (by positivity)
+  have hz : ((a : ℂ) + b * Complex.I) / (√(2 * u) : ℝ) *
+        (starRingEnd ℂ) (((c : ℂ) + e * Complex.I) / (√(2 * v) : ℝ)) +
+        ((u / √(2 * u) : ℝ) : ℂ) * (starRingEnd ℂ) ((v / √(2 * v) : ℝ) : ℂ) =
+      (((a * c + b * e + u * v : ℝ) : ℂ) + ((b * c - a * e : ℝ) : ℂ) * Complex.I) /
+        ((√(2 * u) * √(2 * v) : ℝ) : ℂ) := by
+    simp only [map_div₀, map_add, map_mul, Complex.conj_ofReal, Complex.conj_I]
+    push_cast
+    have h1 : ((√(2 * u) : ℝ) : ℂ) ≠ 0 := by exact_mod_cast hsu.ne'
+    have h2 : ((√(2 * v) : ℝ) : ℂ) ≠ 0 := by exact_mod_cast hsv.ne'
+    field_simp
+    linear_combination (-(b : ℂ) * e) * Complex.I_sq
+  rw [hz, Complex.normSq_div, Complex.normSq_add_mul_I, Complex.normSq_ofReal,
+    mul_mul_mul_comm, hsq _ (by positivity), hsq _ (by positivity)]
+  have hx2 : (x : Amb 2) 2 = 1 - u := by rw [hu']; ring
+  have hy2 : (y : Amb 2) 2 = 1 - v := by rw [hv']; ring
+  rw [hx2] at hx ⊢
+  rw [hy2] at hy ⊢
+  have hu0 := hu.ne'
+  have hv0 := hv.ne'
+  field_simp
+  linear_combination (c ^ 2 + e ^ 2) * hx + (u * (2 - u)) * hy
+
 /-- The Hopf map: `|⟨s(x), s(y)⟩|² = (1 + ⟨x, y⟩) / 2`. -/
-private theorem normSq_spinor_inner (x y : Sph 2) :
+private lemma normSq_spinor_inner (x y : Sph 2) :
     Complex.normSq ((spinor x).1 * (starRingEnd ℂ) (spinor y).1 +
       (spinor x).2 * (starRingEnd ℂ) (spinor y).2) = (1 + ⟪(x : Amb 2), (y : Amb 2)⟫_ℝ) / 2 := by
-  have hx := spinor_coherent_coord x
-  have hy := spinor_coherent_coord y
   have hxy : ⟪(x : Amb 2), (y : Amb 2)⟫_ℝ = (x : Amb 2) 0 * (y : Amb 2) 0 +
       (x : Amb 2) 1 * (y : Amb 2) 1 + (x : Amb 2) 2 * (y : Amb 2) 2 := by
     rw [PiLp.inner_apply, Fin.sum_univ_three]
     simp only [RCLike.inner_apply, conj_trivial]
     ring
-  have hpole (z : Sph 2) (hz : (z : Amb 2) 2 = 1) : (z : Amb 2) 0 = 0 ∧ (z : Amb 2) 1 = 0 := by
-    have h := spinor_coherent_coord z
-    rw [hz] at h
-    have := sq_nonneg ((z : Amb 2) 0)
-    have := sq_nonneg ((z : Amb 2) 1)
-    exact ⟨pow_eq_zero_iff two_ne_zero |>.1 (by linarith),
-      pow_eq_zero_iff two_ne_zero |>.1 (by linarith)⟩
-  have hlt (z : Sph 2) (hz : ¬(z : Amb 2) 2 = 1) : 0 < 1 - (z : Amb 2) 2 := by
-    have := spinor_coherent_coord z
-    have := sq_nonneg ((z : Amb 2) 0)
-    have := sq_nonneg ((z : Amb 2) 1)
-    have h2 : (z : Amb 2) 2 ≤ 1 := by nlinarith
-    exact sub_pos.2 (lt_of_le_of_ne h2 hz)
-  -- the case of one point at the north pole
-  have hone (w : Sph 2) (hw : ¬(w : Amb 2) 2 = 1) :
-      (((w : Amb 2) 0 ^ 2 + (w : Amb 2) 1 ^ 2) / (2 * (1 - (w : Amb 2) 2))) =
-        (1 + (w : Amb 2) 2) / 2 := by
-    have h := spinor_coherent_coord w
-    have h' := (hlt w hw).ne'
-    field_simp
-    linear_combination h
-  have hsq (t : ℝ) (ht : 0 ≤ t) : √t * √t = t := Real.mul_self_sqrt ht
   rw [hxy]
-  by_cases h2x : (x : Amb 2) 2 = 1 <;> by_cases h2y : (y : Amb 2) 2 = 1
-  · obtain ⟨a, b⟩ := hpole x h2x
-    simp [spinor, h2x, h2y, a, b]
-  · obtain ⟨a, b⟩ := hpole x h2x
-    have hv := hlt y h2y
-    simp only [spinor, h2x, h2y, ↓reduceIte, a, b, one_mul, zero_mul, add_zero, zero_add]
-    rw [Complex.normSq_conj, Complex.normSq_div, Complex.normSq_add_mul_I,
-      Complex.normSq_ofReal, hsq _ (by positivity), hone y h2y]
-  · obtain ⟨a, b⟩ := hpole y h2y
-    have hu := hlt x h2x
-    simp only [spinor, h2x, h2y, ↓reduceIte, a, b, map_one, map_zero, mul_one, mul_zero, zero_add,
-      add_zero]
-    rw [Complex.normSq_div, Complex.normSq_add_mul_I, Complex.normSq_ofReal,
-      hsq _ (by positivity), hone x h2x]
-  · have hu := hlt x h2x
-    have hv := hlt y h2y
-    have hrew (u : ℝ) (hu : 0 < u) : (√(u / 2) : ℝ) = u / √(2 * u) := by
-      rw [eq_div_iff (Real.sqrt_pos.2 (by positivity)).ne', ← Real.sqrt_mul (by positivity),
-        show u / 2 * (2 * u) = u ^ 2 by ring, Real.sqrt_sq hu.le]
-    simp only [spinor, h2x, h2y, ↓reduceIte]
-    rw [hrew _ hu, hrew _ hv]
-    set a := (x : Amb 2) 0
-    set b := (x : Amb 2) 1
-    set c := (y : Amb 2) 0
-    set e := (y : Amb 2) 1
-    set u := 1 - (x : Amb 2) 2 with hu'
-    set v := 1 - (y : Amb 2) 2 with hv'
-    have hsu : 0 < √(2 * u) := Real.sqrt_pos.2 (by positivity)
-    have hsv : 0 < √(2 * v) := Real.sqrt_pos.2 (by positivity)
-    have hz : ((a : ℂ) + b * Complex.I) / (√(2 * u) : ℝ) *
-          (starRingEnd ℂ) (((c : ℂ) + e * Complex.I) / (√(2 * v) : ℝ)) +
-          ((u / √(2 * u) : ℝ) : ℂ) * (starRingEnd ℂ) ((v / √(2 * v) : ℝ) : ℂ) =
-        (((a * c + b * e + u * v : ℝ) : ℂ) + ((b * c - a * e : ℝ) : ℂ) * Complex.I) /
-          ((√(2 * u) * √(2 * v) : ℝ) : ℂ) := by
-      simp only [map_div₀, map_add, map_mul, Complex.conj_ofReal, Complex.conj_I]
-      push_cast
-      have h1 : ((√(2 * u) : ℝ) : ℂ) ≠ 0 := by exact_mod_cast hsu.ne'
-      have h2 : ((√(2 * v) : ℝ) : ℂ) ≠ 0 := by exact_mod_cast hsv.ne'
-      field_simp
-      linear_combination (-(b : ℂ) * e) * Complex.I_sq
-    rw [hz, Complex.normSq_div, Complex.normSq_add_mul_I, Complex.normSq_ofReal,
-      mul_mul_mul_comm, hsq _ (by positivity), hsq _ (by positivity)]
-    have hx2 : (x : Amb 2) 2 = 1 - u := by rw [hu']; ring
-    have hy2 : (y : Amb 2) 2 = 1 - v := by rw [hv']; ring
-    rw [hx2] at hx ⊢
-    rw [hy2] at hy ⊢
-    have hu0 := hu.ne'
-    have hv0 := hv.ne'
-    field_simp
-    linear_combination (c ^ 2 + e ^ 2) * hx + (u * (2 - u)) * hy
+  by_cases h2x : (x : Amb 2) 2 = 1
+  · obtain ⟨a, b⟩ := coords_eq_zero_of_pole x h2x
+    have h1 : spinor x = (1, 0) := by simp [spinor, h2x]
+    rw [h1, one_mul, zero_mul, add_zero, Complex.normSq_conj, normSq_spinor_fst, a, b, h2x]
+    ring
+  by_cases h2y : (y : Amb 2) 2 = 1
+  · obtain ⟨a, b⟩ := coords_eq_zero_of_pole y h2y
+    have h1 : spinor y = (1, 0) := by simp [spinor, h2y]
+    rw [h1, map_one, map_zero, mul_one, mul_zero, add_zero, normSq_spinor_fst, a, b, h2y]
+    ring
+  exact normSq_spinor_inner_of_ne x y h2x h2y
+
+/-- The spinor is a unit vector. -/
+private lemma normSq_spinor_add (x : Sph 2) :
+    Complex.normSq (spinor x).1 + Complex.normSq (spinor x).2 = 1 := by
+  have h := normSq_spinor_inner x x
+  rw [real_inner_self_eq_norm_sq, norm_eq_of_mem_sphere x, Complex.mul_conj, Complex.mul_conj,
+    ← Complex.ofReal_add, Complex.normSq_ofReal] at h
+  have := Complex.normSq_nonneg (spinor x).1
+  have := Complex.normSq_nonneg (spinor x).2
+  nlinarith
 
 /-- `|K_N(x, y)|² = N² (1 - |x - y|²/4)^{N-1}`. -/
 theorem norm_sphericalKernel_sq (N : ℕ) (x y : Sph 2) :
@@ -183,13 +212,8 @@ private theorem measurable_sphericalBasis (N : ℕ) (k : Fin N) :
   fun_prop
 
 private theorem norm_spinor_le (x : Sph 2) : ‖(spinor x).1‖ ≤ 1 ∧ ‖(spinor x).2‖ ≤ 1 := by
-  have h := normSq_spinor_inner x x
-  rw [real_inner_self_eq_norm_sq, norm_eq_of_mem_sphere x, Complex.mul_conj, Complex.mul_conj,
-    ← Complex.ofReal_add, Complex.normSq_ofReal] at h
-  have h1 := Complex.normSq_nonneg (spinor x).1
-  have h2 := Complex.normSq_nonneg (spinor x).2
-  have h3 : Complex.normSq (spinor x).1 + Complex.normSq (spinor x).2 = 1 := by nlinarith
-  simp only [Complex.normSq_eq_norm_sq] at h1 h2 h3
+  have h3 := normSq_spinor_add x
+  simp only [Complex.normSq_eq_norm_sq] at h3
   constructor <;>
     nlinarith [norm_nonneg (spinor x).1, norm_nonneg (spinor x).2]
 
@@ -312,25 +336,22 @@ def sphericalMollifier (p : ℝ) (N : ℕ) (r : ℝ) : ℝ≥0∞ :=
 
 /-! ### The masses -/
 
-private theorem sphereArea_one_div_two_normRep :
-    sphereArea 1 / sphereArea 2 = 1 / 2 ∧ sphereArea 2 = 4 * Real.pi := by
-  have h1 : sphereArea 1 = 2 * Real.pi := by
-    rw [sphereArea]
-    norm_num
-  have h2 : sphereArea 2 = 4 * Real.pi := by
-    have h : Real.Gamma (3 / 2) = √Real.pi / 2 := by
-      rw [show (3 / 2 : ℝ) = 1 / 2 + 1 by norm_num, Real.Gamma_add_one (by norm_num),
-        Real.Gamma_one_half_eq]
-      ring
-    have h' : Real.pi ^ (3 / 2 : ℝ) = Real.pi * √Real.pi := by
-      rw [show (3 / 2 : ℝ) = 1 + 1 / 2 by norm_num, Real.rpow_add Real.pi_pos, Real.rpow_one,
-        Real.sqrt_eq_rpow]
-    have hs : √Real.pi ≠ 0 := (Real.sqrt_pos.2 Real.pi_pos).ne'
-    rw [sphereArea, show (((2 : ℕ) : ℝ) + 1) / 2 = 3 / 2 by norm_num, h, h']
-    field_simp
+/-- The area of `𝕊¹` is `2π`. -/
+private lemma sphereArea_one_eq : sphereArea 1 = 2 * Real.pi := by
+  rw [sphereArea]
+  norm_num
+
+/-- The area of `𝕊²` is `4π`. -/
+private lemma sphereArea_two_eq : sphereArea 2 = 4 * Real.pi := by
+  have h : Real.Gamma (3 / 2) = √Real.pi / 2 := by
+    rw [show (3 / 2 : ℝ) = 1 / 2 + 1 by norm_num, Real.Gamma_add_one (by norm_num),
+      Real.Gamma_one_half_eq]
     ring
-  refine ⟨?_, h2⟩
-  rw [h1, h2]
+  have h' : Real.pi ^ (3 / 2 : ℝ) = Real.pi * √Real.pi := by
+    rw [show (3 / 2 : ℝ) = 1 + 1 / 2 by norm_num, Real.rpow_add Real.pi_pos, Real.rpow_one,
+      Real.sqrt_eq_rpow]
+  have hs : √Real.pi ≠ 0 := (Real.sqrt_pos.2 Real.pi_pos).ne'
+  rw [sphereArea, show (((2 : ℕ) : ℝ) + 1) / 2 = 3 / 2 by norm_num, h, h']
   field_simp
   ring
 
@@ -398,7 +419,11 @@ private theorem sphericalMass_eq {N : ℕ} (hN : 1 ≤ N) (k : ℕ) :
       have h3 := Real.sin_pos_of_mem_Ioo hr
       have h4 := hr.1
       positivity
-    rw [sphereMass, show (2 : ℕ) - 1 = 1 from rfl, sphereArea_one_div_two_normRep.1,
+    have harea : sphereArea 1 / sphereArea 2 = 1 / 2 := by
+      rw [sphereArea_one_eq, sphereArea_two_eq]
+      field_simp
+      ring
+    rw [sphereMass, show (2 : ℕ) - 1 = 1 from rfl, harea,
       ENNReal.ofReal_mul (by positivity), intervalIntegral.integral_of_le Real.pi_pos.le,
       integral_Ioc_eq_integral_Ioo, ofReal_integral_eq_lintegral_ofReal
         (hgc.integrableOn_Icc.mono_set Ioo_subset_Icc_self)
@@ -422,7 +447,7 @@ private theorem sphericalMass_eq {N : ℕ} (hN : 1 ≤ N) (k : ℕ) :
   ring
 
 /-- `cos u ≤ e^{-u²/2}` on `[0, π/2)`. -/
-private theorem cos_le_exp_neg_sq_div_two_normRep {u : ℝ} (h0 : 0 ≤ u) (h1 : u < Real.pi / 2) :
+private theorem cos_le_exp_neg_sq_div_two {u : ℝ} (h0 : 0 ≤ u) (h1 : u < Real.pi / 2) :
     Real.cos u ≤ Real.exp (-(u ^ 2 / 2)) := by
   have hanti : AntitoneOn (fun x ↦ Real.cos x * Real.exp (x ^ 2 / 2)) (Ico 0 (Real.pi / 2)) := by
     refine antitoneOn_of_hasDerivWithinAt_nonpos (convex_Ico _ _)
@@ -443,7 +468,8 @@ private theorem cos_le_exp_neg_sq_div_two_normRep {u : ℝ} (h0 : 0 ≤ u) (h1 :
   rw [Real.exp_neg, ← one_div, le_div_iff₀ (Real.exp_pos _)]
   exact h
 
-private theorem tendsto_cos_pow_normRep (s : ℝ) :
+/-- `cos^{2N} (s / (2√N)) → e^{-s²/4}`. -/
+private theorem tendsto_cos_pow_div_sqrt (s : ℝ) :
     Tendsto (fun N : ℕ ↦ Real.cos (s / (2 * √N)) ^ (2 * N)) atTop
       (𝓝 (Real.exp (-(s ^ 2 / 4)))) := by
   have hu : Tendsto (fun N : ℕ ↦ s / (2 * √N)) atTop (𝓝 0) :=
@@ -505,7 +531,7 @@ private theorem tendsto_sqrt_pow_mul_integral (k : ℕ)
         Real.cos_nonneg_of_mem_Icc ⟨by linarith [Real.pi_pos], hu1.le⟩
       rw [Real.norm_of_nonneg (by positivity)]
       refine mul_le_mul_of_nonneg_right ?_ (by positivity)
-      refine (pow_le_pow_left₀ hc (cos_le_exp_neg_sq_div_two_normRep hu0 hu1) _).trans_eq ?_
+      refine (pow_le_pow_left₀ hc (cos_le_exp_neg_sq_div_two hu0 hu1) _).trans_eq ?_
       rw [← Real.exp_natCast_mul]
       congr 1
       have hs2 : √(N : ℝ) ^ 2 = N := Real.sq_sqrt hN0.le
@@ -517,7 +543,7 @@ private theorem tendsto_sqrt_pow_mul_integral (k : ℕ)
       have hev : ∀ᶠ N : ℕ in atTop, s < Real.pi * √N :=
         ((Real.tendsto_sqrt_atTop.comp tendsto_natCast_atTop_atTop).const_mul_atTop
           Real.pi_pos).eventually_gt_atTop s
-      refine ((tendsto_cos_pow_normRep s).mul_const (s ^ k)).congr' ?_
+      refine ((tendsto_cos_pow_div_sqrt s).mul_const (s ^ k)).congr' ?_
       filter_upwards [hev] with N hN
       exact (indicator_of_mem (show s ∈ Iio (Real.pi * √N) from hN)
         fun s ↦ Real.cos (s / (2 * √N)) ^ (2 * N) * s ^ k).symm
@@ -590,9 +616,8 @@ theorem tendsto_sphericalMass_two : Tendsto (sphericalMass 2) atTop (𝓝 4) := 
     rw [integral_Ioi_of_hasDerivAt_of_tendsto' (fun s _ ↦ hd s) hi h0]
     norm_num
   have h := tendsto_sphericalMass_nat 1 hi
-  rw [hI] at h
-  norm_num at h
-  exact h
+  have e : ENNReal.ofReal ((((1 : ℕ) : ℝ) + 1) * 2) = 4 := by norm_num
+  rwa [hI, e, show (((1 + 1 : ℕ)) : ℝ) = 2 by norm_num] at h
 
 /-! ### The mollifiers -/
 
@@ -717,24 +742,15 @@ theorem isSphereMollifier_sphericalMollifier {p : ℝ} (hp : p = 1 ∨ p = 2) :
 
 private theorem sphericalKernel_self_re (N : ℕ) (x : Sph 2) :
     (sphericalKernel N x x).re = N := by
-  have h := normSq_spinor_inner x x
-  rw [real_inner_self_eq_norm_sq, norm_eq_of_mem_sphere x, Complex.mul_conj, Complex.mul_conj,
-    ← Complex.ofReal_add, Complex.normSq_ofReal] at h
-  have := Complex.normSq_nonneg (spinor x).1
-  have := Complex.normSq_nonneg (spinor x).2
-  have h3 : Complex.normSq (spinor x).1 + Complex.normSq (spinor x).2 = 1 := by nlinarith
-  rw [sphericalKernel, Complex.mul_conj, Complex.mul_conj, ← Complex.ofReal_add, h3,
-    Complex.ofReal_one, one_pow, mul_one, Complex.natCast_re]
+  rw [sphericalKernel, Complex.mul_conj, Complex.mul_conj, ← Complex.ofReal_add,
+    normSq_spinor_add, Complex.ofReal_one, one_pow, mul_one, Complex.natCast_re]
 
 /-- The mass times the mollifier is the density `N^{(p-2)/2} |K_N|² d^p`. -/
-private theorem sphericalMass_mul_sphericalMollifier {p : ℝ} {N : ℕ} (h0 : sphericalMass p N ≠ 0)
-    (ht : sphericalMass p N ≠ ⊤) (x y : Sph 2) :
+private theorem sphericalMass_mul_sphericalMollifier {p : ℝ} {N : ℕ} (hp : 0 ≤ p)
+    (h0 : sphericalMass p N ≠ 0) (ht : sphericalMass p N ≠ ⊤) (x y : Sph 2) :
     sphericalMass p N * sphericalMollifier p N (geoDist x y) =
       ENNReal.ofReal ((N : ℝ) ^ ((p - 2) / 2)) *
-        (‖sphericalKernel N x y‖ₑ ^ 2 * ENNReal.ofReal (geoDist x y) ^ p) ∨ p < 0 := by
-  by_cases hp : p < 0
-  · exact Or.inr hp
-  refine Or.inl ?_
+        (‖sphericalKernel N x y‖ₑ ^ 2 * ENNReal.ofReal (geoDist x y) ^ p) := by
   have hθ : 0 ≤ geoDist x y := Real.arccos_nonneg _
   have hK : ‖sphericalKernel N x y‖ₑ ^ 2 =
       ENNReal.ofReal (N ^ 2 * Real.cos (geoDist x y / 2) ^ (2 * (N - 1))) := by
@@ -745,7 +761,7 @@ private theorem sphericalMass_mul_sphericalMollifier {p : ℝ} {N : ℕ} (h0 : s
   rw [sphericalMollifier, ENNReal.mul_div_cancel h0 ht,
     ENNReal.ofReal_mul (Real.rpow_nonneg (Nat.cast_nonneg _) _),
     ENNReal.ofReal_mul (mul_nonneg (sq_nonneg _) hc), hK,
-    ENNReal.ofReal_rpow_of_nonneg hθ (not_lt.1 hp)]
+    ENNReal.ofReal_rpow_of_nonneg hθ hp]
 
 /-- The quadratic form of the kernel in terms of the interaction of the mollifiers. -/
 private theorem lintegral_sub_rpow_mul_kernel_eq {p : ℝ} (hp : p = 1 ∨ p = 2) {N : ℕ}
@@ -765,7 +781,7 @@ private theorem lintegral_sub_rpow_mul_kernel_eq {p : ℝ} (hp : p = 1 ∨ p = 2
   refine lintegral_congr fun x ↦ ?_
   rw [← lintegral_const_mul' _ _ ht, ← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
   refine lintegral_congr fun y ↦ ?_
-  have hm := (sphericalMass_mul_sphericalMollifier h0 ht x y).resolve_right (not_lt.2 hp0.le)
+  have hm := sphericalMass_mul_sphericalMollifier hp0.le h0 ht x y
   rcases eq_or_ne x y with rfl | hxy
   · simp [ENNReal.zero_rpow_of_pos hp0]
   have hθ : 0 < geoDist x y := by
@@ -801,15 +817,7 @@ theorem tendsto_evariance_sphericalEnsemble {f : Sph 2 → ℝ} (hf : Measurable
   have hI := tendsto_sphereInteraction one_le_two hint one_lt_two
     (isSphereMollifier_sphericalMollifier hp)
   have hK : bbmConst 2 2 = 1 / 2 := by
-    have h : Real.Gamma (3 / 2) = √Real.pi / 2 := by
-      rw [show (3 / 2 : ℝ) = 1 / 2 + 1 by norm_num, Real.Gamma_add_one (by norm_num),
-        Real.Gamma_one_half_eq]
-      ring
-    have hs : √Real.pi ≠ 0 := (Real.sqrt_pos.2 Real.pi_pos).ne'
-    rw [bbmConst, show ((2 : ℕ) : ℝ) / 2 = 1 by norm_num,
-      show ((2 : ℝ) + 1) / 2 = 3 / 2 by norm_num,
-      show (((2 : ℕ) : ℝ) + 2) / 2 = 2 by norm_num, Real.Gamma_one, Real.Gamma_two, h]
-    field_simp
+    rw [bbmConst_two one_le_two, Nat.cast_ofNat]
   rw [hK] at hI
   have h := ENNReal.Tendsto.mul tendsto_sphericalMass_two (Or.inl (by norm_num)) hI
     (Or.inr (by norm_num))
@@ -850,23 +858,11 @@ theorem tendsto_evariance_countIn_sphericalEnsemble {A : Set (Sph 2)} (hA : Meas
   have hp : (1 : ℝ) = 1 ∨ (1 : ℝ) = 2 := Or.inl rfl
   have hI := tendsto_sphereInteraction_one one_le_two hint
     (isSphereMollifier_sphericalMollifier hp)
-  have hK : bbmConst 2 1 = 2 / Real.pi := by
-    have h : Real.Gamma (3 / 2) = √Real.pi / 2 := by
-      rw [show (3 / 2 : ℝ) = 1 / 2 + 1 by norm_num, Real.Gamma_add_one (by norm_num),
-        Real.Gamma_one_half_eq]
-      ring
-    have hs : √Real.pi ≠ 0 := (Real.sqrt_pos.2 Real.pi_pos).ne'
-    have hsq : √Real.pi * √Real.pi = Real.pi := Real.mul_self_sqrt Real.pi_pos.le
-    rw [bbmConst, show ((2 : ℕ) : ℝ) / 2 = 1 by norm_num,
-      show ((1 : ℝ) + 1) / 2 = 1 by norm_num,
-      show (((2 : ℕ) : ℝ) + 1) / 2 = 3 / 2 by norm_num, Real.Gamma_one, h]
-    field_simp
-    linear_combination -hsq
   have hper : sphereTotalVar χ = ENNReal.ofReal (4 * Real.pi)⁻¹ *
       μHE[1] (TauCeti.essentialBoundary (normSphereMeasure 2) A) := by
     have h := spherePerimeter_eq_euclideanHausdorffMeasure le_rfl hA
-    rwa [sphereArea_one_div_two_normRep.2] at h
-  rw [hK, hper] at hI
+    rwa [sphereArea_two_eq] at h
+  rw [bbmConst_two_one, hper] at hI
   have hc : ENNReal.ofReal √Real.pi ≠ 0 :=
     (ENNReal.ofReal_pos.2 (Real.sqrt_pos.2 Real.pi_pos)).ne'
   have h := ENNReal.Tendsto.mul tendsto_sphericalMass_one (Or.inl hc) hI

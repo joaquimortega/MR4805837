@@ -13,12 +13,17 @@ import TauCeti.MeasureTheory.Integral.PolarCoord
 
 Lemma 2.18 and Theorems 2.10 and 2.11 of the paper.
 
-## Implementation notes
+## Implementation
 
-* CORRECTION (of the paper). In Lemma 2.18 the comparison of `K_N` with the kernel of the infinite
-  process needs `|z w| < 1`, so the points `w` far from the disc are treated separately.
-* SIMPLIFICATION. In condition (a) the tail of the infinite kernel is bounded by
-  `4 e^{-n δ² / 2} |K^∞_{n/2}|²`, without computing the Gaussian integral.
+The kernel is that of the orthonormal family `√(N/π) (√N z)^k e^{-N|z|²/2} / √k!`, `k < N`.
+On a compact subset of the unit disc its squared modulus is exponentially close to that of the
+infinite kernel: this gives the conditions (a) to (d) of the asymptotically radial mollifiers of
+Lemma 2.18 from those of Lemma 2.17, and the theorems follow from Theorem 2.9.
+
+The comparison of `K_N` with the kernel of the infinite process needs `|z w| < 1`, so the points
+`w` far from the disc are treated separately (see item 1.7 of `NOTEBOOK.md`). In condition (a)
+the tail of the infinite kernel is bounded by `4 e^{-n δ² / 2} |K^∞_{n/2}|²`, without computing
+the Gaussian integral.
 -/
 
 @[expose] public noncomputable section
@@ -163,6 +168,7 @@ private lemma norm_sum_pow_div_factorial_le (N : ℕ) (x : ℂ) :
   simp only [norm_div, norm_pow, RCLike.norm_natCast]
   exact Real.sum_le_exp_of_nonneg (norm_nonneg _) _
 
+/-- The modulus of the Gaussian factor of the kernel. -/
 private lemma norm_cexp_gaussian (N : ℕ) (z w : ℂ) :
     ‖Complex.exp (-(N * (‖z‖ ^ 2 + ‖w‖ ^ 2) / 2))‖ =
       Real.exp (-(N * (‖z‖ ^ 2 + ‖w‖ ^ 2) / 2)) := by
@@ -296,6 +302,64 @@ def finiteGinibreMollifier (p : ℝ) (n : ℕ) (z w : ℂ) : ℝ≥0∞ :=
   ENNReal.ofReal (Real.pi / Real.Gamma (p / 2 + 1) * (n : ℝ) ^ ((p - 2) / 2) *
     ‖finiteGinibreKernel n z w‖ ^ 2 * dist z w ^ p)
 
+/-- `q e^{1-q} < 1` for `q ∈ [0, 1)`. -/
+private lemma mul_exp_one_sub_lt_one {q : ℝ} (hq : q < 1) : q * Real.exp (1 - q) < 1 := by
+  have h := Real.add_one_lt_exp (x := q - 1) (by linarith)
+  rw [sub_add_cancel] at h
+  refine (mul_lt_mul_of_pos_right h (Real.exp_pos (1 - q))).trans_eq ?_
+  rw [← Real.exp_add, sub_add_sub_cancel, sub_self, Real.exp_zero]
+
+/-- The squared moduli of the two kernels for `|z w| ≤ q < 1`. -/
+private lemma abs_norm_sq_sub_le_of_mul_le {n : ℕ} (hn : 1 ≤ n) {q : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1)
+    {x y : ℂ} (hxy : ‖x‖ * ‖y‖ ≤ q) :
+    |‖finiteGinibreKernel n x y‖ ^ 2 - ‖ginibreKernel n x y‖ ^ 2| ≤
+      2 / (Real.pi ^ 2 * (1 - q)) * (n : ℝ) ^ 2 * (q * Real.exp (1 - q)) ^ n := by
+  have hn' : (1 : ℝ) ≤ n := by exact_mod_cast hn
+  have : 0 < 1 - q := by linarith
+  have hle (t : ℝ) : n / Real.pi * Real.exp (-(n * t ^ 2 / 2)) ≤ n / Real.pi :=
+    mul_le_of_le_one_right (by positivity)
+      (Real.exp_le_one_iff.2 (neg_nonpos.2 (by positivity)))
+  have hd := norm_ginibreKernel_sub_finiteGinibreKernel_le hn hq1 hxy
+  rw [norm_sub_rev] at hd
+  have hsn : √n ≤ n := Real.sqrt_le_iff.2 ⟨by positivity, by nlinarith⟩
+  have hsum : ‖finiteGinibreKernel n x y‖ + ‖ginibreKernel n x y‖ ≤ 2 * (n / Real.pi) := by
+    rw [two_mul, norm_ginibreKernel (Nat.cast_nonneg n)]
+    exact add_le_add ((norm_finiteGinibreKernel_le n x y).trans (hle _)) (hle _)
+  rw [sq_sub_sq, abs_mul, abs_of_nonneg (by positivity)]
+  calc (‖finiteGinibreKernel n x y‖ + ‖ginibreKernel n x y‖) *
+        |‖finiteGinibreKernel n x y‖ - ‖ginibreKernel n x y‖|
+      ≤ 2 * (n / Real.pi) * (n * (q * Real.exp (1 - q)) ^ n / (Real.pi * (1 - q))) := by
+        refine mul_le_mul hsum ((abs_norm_sub_norm_le _ _).trans (hd.trans ?_))
+          (abs_nonneg _) (by positivity)
+        gcongr
+    _ = 2 / (Real.pi ^ 2 * (1 - q)) * (n : ℝ) ^ 2 * (q * Real.exp (1 - q)) ^ n := by
+        field_simp
+
+/-- Far from the circle of `z` the two kernels are exponentially small. -/
+private lemma abs_norm_sq_sub_le_of_le_norm_sub (n : ℕ) {κ : ℝ} (hκ : 0 ≤ κ) {x y : ℂ}
+    (h1 : κ ≤ ‖y‖ - ‖x‖) :
+    |‖finiteGinibreKernel n x y‖ ^ 2 - ‖ginibreKernel n x y‖ ^ 2| ≤
+      1 / Real.pi ^ 2 * (n : ℝ) ^ 2 * Real.exp (-(n * κ ^ 2 / 2)) ^ 2 := by
+  have h2 : κ ≤ dist x y := by
+    rw [dist_comm, dist_eq_norm]
+    exact h1.trans (norm_sub_norm_le _ _)
+  set B : ℝ := n / Real.pi * Real.exp (-(n * κ ^ 2 / 2)) with hB
+  have hF : ‖finiteGinibreKernel n x y‖ ≤ B := by
+    refine (norm_finiteGinibreKernel_le n x y).trans ?_
+    have : κ ^ 2 ≤ (‖x‖ - ‖y‖) ^ 2 := by
+      rw [sub_sq_comm ‖x‖]; exact pow_le_pow_left₀ hκ h1 2
+    rw [hB]
+    gcongr
+  have hG : ‖ginibreKernel n x y‖ ≤ B := by
+    rw [norm_ginibreKernel (Nat.cast_nonneg n), hB]
+    gcongr
+  have e : 1 / Real.pi ^ 2 * (n : ℝ) ^ 2 * Real.exp (-(n * κ ^ 2 / 2)) ^ 2 = B ^ 2 := by
+    rw [hB]; ring
+  rw [e]
+  refine abs_sub_le_of_nonneg_of_le (sq_nonneg _) ?_ (sq_nonneg _) ?_
+  · exact pow_le_pow_left₀ (norm_nonneg _) hF 2
+  · exact pow_le_pow_left₀ (norm_nonneg _) hG 2
+
 /-- Near a compact subset of the unit disc the squared moduli of the finite and of the infinite
 kernel are exponentially close, uniformly in the second variable. -/
 private lemma exists_abs_norm_sq_sub_le {K : Set ℂ} (hK : IsCompact K)
@@ -310,89 +374,44 @@ private lemma exists_abs_norm_sq_sub_le {K : Set ℂ} (hK : IsCompact K)
   set R : ℝ := (1 + l) / (2 * l) with hR
   set q : ℝ := (1 + l) / 2 with hq
   have hq1 : q < 1 := by rw [hq]; linarith
-  have : 0 < q := by rw [hq]; linarith
+  have hq0 : 0 < q := by rw [hq]; linarith
   have hlR : l * R = q := by rw [hR, hq]; field_simp
   have hR1 : 1 ≤ R := by rw [hR, le_div_iff₀ (by positivity)]; linarith
-  set κ : ℝ := R - l
-  have hκ : 0 < κ := by simp only [κ]; linarith
+  set κ : ℝ := R - l with hκdef
+  have hκ : 0 < κ := by linarith
   set θ : ℝ := q * Real.exp (1 - q) with hθ
   have hθ0 : 0 < θ := by positivity
-  have hθ1 : θ < 1 := by
-    have h := Real.add_one_lt_exp (x := q - 1) (by linarith [hq1])
-    rw [sub_add_cancel] at h
-    refine (mul_lt_mul_of_pos_right h (Real.exp_pos (1 - q))).trans_eq ?_
-    rw [← Real.exp_add, sub_add_sub_cancel, sub_self, Real.exp_zero]
+  have hθ1 : θ < 1 := mul_exp_one_sub_lt_one hq1
   have : 0 < 1 - q := by linarith
   set b : ℝ := min (-Real.log θ) (κ ^ 2)
   have hb0 : 0 < b := lt_min (neg_pos.2 (Real.log_neg hθ0 hθ1)) (by positivity)
   set A : ℝ := max (2 / (Real.pi ^ 2 * (1 - q))) (1 / Real.pi ^ 2)
   have hA0 : 0 < A := lt_max_of_lt_right (by positivity)
   refine ⟨b, hb0, A, hA0, fun n hn x hx y ↦ ?_⟩
-  have hn' : (1 : ℝ) ≤ n := by exact_mod_cast hn
   have hxl : ‖x‖ ≤ l := by
     have := hKr hx
     rw [mem_ball_zero_iff] at this
     exact this.le.trans (le_max_left _ _)
-  have hG : ‖ginibreKernel n x y‖ = n / Real.pi * Real.exp (-(n * dist x y ^ 2 / 2)) :=
-    norm_ginibreKernel (Nat.cast_nonneg n) x y
-  have hF := norm_finiteGinibreKernel_le n x y
-  have hle (t : ℝ) : n / Real.pi * Real.exp (-(n * t ^ 2 / 2)) ≤ n / Real.pi :=
-    mul_le_of_le_one_right (by positivity)
-      (Real.exp_le_one_iff.2 (neg_nonpos.2 (by positivity)))
   rcases le_or_gt ‖y‖ R with hy | hy
   · have hxy : ‖x‖ * ‖y‖ ≤ q := hlR ▸ mul_le_mul hxl hy (norm_nonneg _) hl0.le
-    have hd := norm_ginibreKernel_sub_finiteGinibreKernel_le hn hq1 hxy
-    rw [← hθ, norm_sub_rev] at hd
     have hθn : θ ^ n ≤ Real.exp (-b * n) := by
       rw [← Real.exp_log hθ0, ← Real.exp_natCast_mul, Real.exp_le_exp, mul_comm]
       have : b ≤ -Real.log θ := min_le_left _ _
       exact mul_le_mul_of_nonneg_right (by linarith) (Nat.cast_nonneg n)
-    have hsn : √n ≤ n := Real.sqrt_le_iff.2 ⟨by positivity, by nlinarith⟩
-    have hsum : ‖finiteGinibreKernel n x y‖ + ‖ginibreKernel n x y‖ ≤ 2 * (n / Real.pi) := by
-      rw [two_mul, hG]
-      exact add_le_add (hF.trans (hle _)) (hle _)
-    rw [sq_sub_sq, abs_mul, abs_of_nonneg (by positivity)]
-    calc (‖finiteGinibreKernel n x y‖ + ‖ginibreKernel n x y‖) *
-          |‖finiteGinibreKernel n x y‖ - ‖ginibreKernel n x y‖|
-        ≤ 2 * (n / Real.pi) * (n * Real.exp (-b * n) / (Real.pi * (1 - q))) := by
-          refine mul_le_mul hsum ((abs_norm_sub_norm_le _ _).trans (hd.trans ?_))
-            (abs_nonneg _) (by positivity)
-          gcongr
-      _ = 2 / (Real.pi ^ 2 * (1 - q)) * (n : ℝ) ^ 2 * Real.exp (-b * n) := by
-          field_simp
-      _ ≤ A * (n : ℝ) ^ 2 * Real.exp (-b * n) := by
-          gcongr
-          exact le_max_left _ _
-  · have h1 : κ ≤ ‖y‖ - ‖x‖ := by simp only [κ]; linarith
-    have h2 : κ ≤ dist x y := by
-      rw [dist_comm, dist_eq_norm]
-      exact h1.trans (norm_sub_norm_le _ _)
-    set B : ℝ := n / Real.pi * Real.exp (-(n * κ ^ 2 / 2))
-    have hF' : ‖finiteGinibreKernel n x y‖ ≤ B := by
-      refine hF.trans ?_
-      have : κ ^ 2 ≤ (‖x‖ - ‖y‖) ^ 2 := by
-        rw [sub_sq_comm ‖x‖]; exact pow_le_pow_left₀ hκ.le h1 2
-      simp only [B]
-      gcongr
-    have hG' : ‖ginibreKernel n x y‖ ≤ B := by
-      rw [hG]
-      simp only [B]
-      gcongr
-    have hB : B ^ 2 ≤ A * (n : ℝ) ^ 2 * Real.exp (-b * n) := by
-      have he : Real.exp (-(n * κ ^ 2 / 2)) ^ 2 ≤ Real.exp (-b * n) := by
-        rw [← Real.exp_natCast_mul, Real.exp_le_exp]
-        have : b ≤ κ ^ 2 := min_le_right _ _
-        have := mul_le_mul_of_nonneg_right this (Nat.cast_nonneg (α := ℝ) n)
-        push_cast
-        linarith
-      calc B ^ 2 = 1 / Real.pi ^ 2 * (n : ℝ) ^ 2 * Real.exp (-(n * κ ^ 2 / 2)) ^ 2 := by
-            simp only [B]; ring
-        _ ≤ A * (n : ℝ) ^ 2 * Real.exp (-b * n) := by
-            gcongr
-            exact le_max_right _ _
-    refine le_trans (abs_sub_le_of_nonneg_of_le (sq_nonneg _) ?_ (sq_nonneg _) ?_) hB
-    · exact pow_le_pow_left₀ (norm_nonneg _) hF' 2
-    · exact pow_le_pow_left₀ (norm_nonneg _) hG' 2
+    refine (abs_norm_sq_sub_le_of_mul_le hn hq0.le hq1 hxy).trans ?_
+    rw [← hθ]
+    gcongr
+    exact le_max_left _ _
+  · have h1 : κ ≤ ‖y‖ - ‖x‖ := by rw [hκdef]; linarith
+    have he : Real.exp (-(n * κ ^ 2 / 2)) ^ 2 ≤ Real.exp (-b * n) := by
+      rw [← Real.exp_natCast_mul, Real.exp_le_exp]
+      have : b ≤ κ ^ 2 := min_le_right _ _
+      have := mul_le_mul_of_nonneg_right this (Nat.cast_nonneg (α := ℝ) n)
+      push_cast
+      linarith
+    refine (abs_norm_sq_sub_le_of_le_norm_sub n hκ.le h1).trans ?_
+    gcongr
+    exact le_max_right _ _
 
 private lemma tendsto_natCast_rpow_mul_exp (s : ℝ) {b : ℝ} (hb : 0 < b) (c : ℝ) :
     Tendsto (fun n : ℕ ↦ c * ((n : ℝ) ^ s * Real.exp (-b * n))) atTop (𝓝 0) := by
@@ -575,6 +594,43 @@ private lemma tendsto_iSup_compl_ball {p : ℝ} (hp : 1 ≤ p) {δ : ℝ} (hδ :
     (.of_forall fun _ ↦ zero_le) hle
   simpa using ENNReal.tendsto_ofReal hBt
 
+/-- The mass of `h_{p,n}` in the unit disc around `x` does not depend on `x`. -/
+private lemma setLIntegral_ball_ginibreMollifier_dist (p : ℝ) (n : ℕ) (x : ℂ) :
+    ∫⁻ y in Metric.ball x 1, ginibreMollifier p n (dist x y) =
+      ∫⁻ u in Metric.ball (0 : ℂ) 1, ginibreMollifier p n ‖u‖ := by
+  rw [← lintegral_indicator measurableSet_ball, ← lintegral_indicator measurableSet_ball,
+    ← lintegral_sub_left_eq_self ((Metric.ball (0 : ℂ) 1).indicator
+      fun u ↦ ginibreMollifier p n ‖u‖) x]
+  refine lintegral_congr fun y ↦ ?_
+  have hmem : y ∈ Metric.ball x 1 ↔ x - y ∈ Metric.ball (0 : ℂ) 1 := by
+    rw [mem_ball_iff_norm, mem_ball_zero_iff, norm_sub_rev]
+  by_cases hy : y ∈ Metric.ball x 1
+  · rw [indicator_of_mem hy, indicator_of_mem (hmem.1 hy), dist_eq_norm]
+  · rw [indicator_of_notMem hy, indicator_of_notMem (mt hmem.2 hy)]
+
+/-- The mass of `h_{p,n}` in the unit disc is at most one and tends to one. -/
+private lemma tendsto_mass_ginibreMollifier {p : ℝ} (hp : -2 < p) :
+    (∀ᶠ n : ℕ in atTop, ∫⁻ u in Metric.ball (0 : ℂ) 1, ginibreMollifier p n ‖u‖ ≤ 1) ∧
+      Tendsto (fun n : ℕ ↦ (∫⁻ u in Metric.ball (0 : ℂ) 1, ginibreMollifier p n ‖u‖).toReal)
+        atTop (𝓝 1) := by
+  set J : ℕ → ℝ≥0∞ := fun n ↦ ∫⁻ u in Metric.ball (0 : ℂ) 1, ginibreMollifier p n ‖u‖ with hJ
+  have hsum : ∀ᶠ n : ℕ in atTop, J n +
+      ∫⁻ u in (Metric.ball (0 : ℂ) 1)ᶜ, ginibreMollifier p n ‖u‖ = 1 := by
+    filter_upwards [eventually_ge_atTop 1] with n hn
+    rw [hJ, lintegral_add_compl _ measurableSet_ball]
+    exact lintegral_ginibreMollifier hp (by exact_mod_cast hn)
+  refine ⟨?_, ?_⟩
+  · filter_upwards [hsum] with n hn
+    exact hn ▸ le_self_add
+  have h0 := ((isRadialMollifier_ginibreMollifier hp).tendsto_compl_ball 1 one_pos).comp
+    (tendsto_natCast_atTop_atTop (R := ℝ))
+  have h1 := ENNReal.Tendsto.sub (tendsto_const_nhds (x := (1 : ℝ≥0∞)) (f := atTop)) h0
+    (.inl ENNReal.one_ne_top)
+  rw [tsub_zero] at h1
+  refine (ENNReal.tendsto_toReal ENNReal.one_ne_top).comp (h1.congr' ?_)
+  filter_upwards [hsum] with n hn
+  exact (ENNReal.eq_sub_of_add_eq' ENNReal.one_ne_top hn).symm
+
 /-- Condition (b) of Lemma 2.18. -/
 private lemma tendstoUniformlyOn_mass {p : ℝ} (hp : 1 ≤ p) {K : Set ℂ} (hK : IsCompact K)
     (hK1 : K ⊆ Metric.ball 0 1) :
@@ -583,36 +639,10 @@ private lemma tendstoUniformlyOn_mass {p : ℝ} (hp : 1 ≤ p) {K : Set ℂ} (hK
   have hp0 : 0 ≤ p := zero_le_one.trans hp
   have hp2 : -2 < p := by linarith
   obtain ⟨E, hE0, hE, h⟩ := exists_mollConst_error hp2 hK hK1
-  set J : ℕ → ℝ≥0∞ := fun n ↦ ∫⁻ u in Metric.ball (0 : ℂ) 1, ginibreMollifier p n ‖u‖ with hJ
-  have hJx (n : ℕ) (x : ℂ) :
-      ∫⁻ y in Metric.ball x 1, ginibreMollifier p n (dist x y) = J n := by
-    simp only [hJ]
-    rw [← lintegral_indicator measurableSet_ball, ← lintegral_indicator measurableSet_ball,
-      ← lintegral_sub_left_eq_self ((Metric.ball (0 : ℂ) 1).indicator
-        fun u ↦ ginibreMollifier p n ‖u‖) x]
-    refine lintegral_congr fun y ↦ ?_
-    have hmem : y ∈ Metric.ball x 1 ↔ x - y ∈ Metric.ball (0 : ℂ) 1 := by
-      rw [mem_ball_iff_norm, mem_ball_zero_iff, norm_sub_rev]
-    by_cases hy : y ∈ Metric.ball x 1
-    · rw [indicator_of_mem hy, indicator_of_mem (hmem.1 hy), dist_eq_norm]
-    · rw [indicator_of_notMem hy, indicator_of_notMem (mt hmem.2 hy)]
-  have hr := isRadialMollifier_ginibreMollifier (p := p) (by linarith)
-  have hsum : ∀ᶠ n : ℕ in atTop, J n +
-      ∫⁻ u in (Metric.ball (0 : ℂ) 1)ᶜ, ginibreMollifier p n ‖u‖ = 1 := by
-    filter_upwards [eventually_ge_atTop 1] with n hn
-    rw [hJ, lintegral_add_compl _ measurableSet_ball]
-    exact lintegral_ginibreMollifier (by linarith) (by exact_mod_cast hn)
-  have hJ1 : ∀ᶠ n : ℕ in atTop, J n ≤ 1 := by
-    filter_upwards [hsum] with n hn
-    exact hn ▸ le_self_add
-  have hJt : Tendsto (fun n ↦ (J n).toReal) atTop (𝓝 1) := by
-    have h0 := (hr.tendsto_compl_ball 1 one_pos).comp (tendsto_natCast_atTop_atTop (R := ℝ))
-    have h1 := ENNReal.Tendsto.sub (tendsto_const_nhds (x := (1 : ℝ≥0∞)) (f := atTop)) h0
-      (.inl ENNReal.one_ne_top)
-    rw [tsub_zero] at h1
-    refine (ENNReal.tendsto_toReal ENNReal.one_ne_top).comp (h1.congr' ?_)
-    filter_upwards [hsum] with n hn
-    exact (ENNReal.eq_sub_of_add_eq' ENNReal.one_ne_top hn).symm
+  obtain ⟨hJ1, hJt⟩ := tendsto_mass_ginibreMollifier hp2
+  set J : ℕ → ℝ≥0∞ := fun n ↦ ∫⁻ u in Metric.ball (0 : ℂ) 1, ginibreMollifier p n ‖u‖
+  have hJx (n : ℕ) (x : ℂ) : ∫⁻ y in Metric.ball x 1, ginibreMollifier p n (dist x y) = J n :=
+    setLIntegral_ball_ginibreMollifier_dist p n x
   rw [Metric.tendstoUniformlyOn_iff]
   intro ε hε
   have h1 : ∀ᶠ n : ℕ in atTop, |1 - (J n).toReal| < ε / 2 := by
@@ -699,7 +729,7 @@ theorem isAsympRadialMollifier_finiteGinibreMollifier {p : ℝ} (hp : 1 ≤ p) :
   · rw [finiteGinibreMollifier_eq, finiteGinibreMollifier_eq, dist_comm,
       ← (isProjectionKernel_finiteGinibreKernel n).conj_apply x y, RCLike.norm_conj]
 
-/-- Formula (2) for the finite Ginibre ensemble and a bounded `f` or `f ∈ L²`. -/
+/-- Formula (2) for the finite Ginibre ensemble and `f ∈ L²`. -/
 private lemma evariance_linStat_finiteGinibreEnsemble (N : ℕ) {f : ℂ → ℝ} (hf : Measurable f)
     (hf2 : MemLp f 2) :
     evariance (linStat f) (finiteGinibreEnsemble N) =
@@ -727,24 +757,11 @@ theorem tendsto_evariance_finiteGinibreEnsemble {f : ℂ → ℝ} (hf : Measurab
   have h := tendsto_interaction_asympRadial (E := ℂ) (l := atTop) (p := 2) one_lt_two
     (f := f) (by rwa [ENNReal.ofReal_ofNat]) hc hs
     (isAsympRadialMollifier_finiteGinibreMollifier (p := 2) one_le_two)
-  rw [Complex.finrank_real_complex, bbmConst_two one_le_two, Nat.cast_ofNat] at h
-  have h' := ENNReal.Tendsto.const_mul (a := ENNReal.ofReal (1 / (2 * Real.pi))) h
-    (.inr ENNReal.ofReal_ne_top)
-  rw [← mul_assoc, ← ENNReal.ofReal_mul (by positivity),
-    show 1 / (2 * Real.pi) * (1 / 2) = 1 / (4 * Real.pi) by ring] at h'
-  refine h'.congr fun N ↦ ?_
-  have hg : finiteGinibreMollifier 2 N = fun z w ↦
-      ENNReal.ofReal (Real.pi * ‖finiteGinibreKernel N z w‖ ^ 2 * dist z w ^ (2 : ℝ)) := by
-    funext z w
-    rw [finiteGinibreMollifier, show (2 : ℝ) / 2 + 1 = 2 by norm_num, Real.Gamma_two, sub_self,
-      zero_div, Real.rpow_zero, div_one, mul_one]
-  have hπ : ENNReal.ofReal (1 / (2 * Real.pi)) * ENNReal.ofReal Real.pi = 2⁻¹ := by
-    rw [← ENNReal.ofReal_mul (by positivity),
-      show 1 / (2 * Real.pi) * Real.pi = 2⁻¹ by field_simp,
-      ENNReal.ofReal_inv_of_pos two_pos, ENNReal.ofReal_ofNat]
-  rw [evariance_linStat_finiteGinibreEnsemble N hf hf2, hg,
-    interaction_ofReal_norm_sq two_pos Real.pi_pos.le, ← mul_assoc, hπ, varianceForm]
-  simp only [ENNReal.rpow_two]
+  rw [Complex.finrank_real_complex] at h
+  simp only [evariance_linStat_finiteGinibreEnsemble _ hf hf2]
+  refine tendsto_varianceForm_of_tendsto_interaction_two (c := fun N : ℕ ↦ (N : ℝ))
+    (.of_forall fun N z w ↦ ?_) h
+  rw [finiteGinibreMollifier]
 
 /-- **Theorem 2.11**: `Var (n_A) / √N → H¹(∂_* A) / (2 π √π)` for the finite Ginibre ensemble and a
 Borel set `A` whose closure is contained in the open unit disc. -/
@@ -767,44 +784,14 @@ theorem tendsto_evariance_countIn_finiteGinibreEnsemble {A : Set ℂ} (hA : Meas
       (hts.trans (hs.trans Metric.ball_subset_closedBall))
   have h := tendsto_interaction_one_asympRadial (E := ℂ) (l := atTop) hf1 hc (hts.trans hs)
     (isAsympRadialMollifier_finiteGinibreMollifier (p := 1) le_rfl)
-  have hP : totalVar (A.indicator (1 : ℂ → ℝ)) =
-      μHE[1] (TauCeti.essentialBoundary volume A) := by
-    have := perimeter_eq_euclideanHausdorffMeasure (E := ℂ) hA
-    rwa [perimeter, Complex.finrank_real_complex] at this
-  rw [Complex.finrank_real_complex, bbmConst_two_one, hP] at h
-  have hπ : √Real.pi ≠ 0 := (Real.sqrt_pos.2 Real.pi_pos).ne'
-  have h' := ENNReal.Tendsto.const_mul (a := ENNReal.ofReal (1 / (4 * √Real.pi))) h
-    (.inr ENNReal.ofReal_ne_top)
-  rw [← mul_assoc, ← ENNReal.ofReal_mul (by positivity),
-    show 1 / (4 * √Real.pi) * (2 / Real.pi) = 1 / (2 * Real.pi * √Real.pi) by
-      field_simp; ring] at h'
-  refine h'.congr' ?_
-  filter_upwards [eventually_ge_atTop 1] with N hN
-  have hN' : (0 : ℝ) < N := by exact_mod_cast hN
-  have hs' : 0 < √(N : ℝ) := Real.sqrt_pos.2 hN'
-  have hΓ : Real.Gamma (1 / 2 + 1) = √Real.pi / 2 := by
-    rw [Real.Gamma_add_one (by norm_num), Real.Gamma_one_half_eq]; ring
-  have hg : finiteGinibreMollifier 1 N = fun z w ↦ ENNReal.ofReal
-      (2 * √Real.pi / √N * ‖finiteGinibreKernel N z w‖ ^ 2 * dist z w ^ (1 : ℝ)) := by
-    funext z w
-    have hr : (N : ℝ) ^ (((1 : ℝ) - 2) / 2) = (√N)⁻¹ := by
-      rw [Real.sqrt_eq_rpow, ← Real.rpow_neg hN'.le]; norm_num
-    have hc : Real.pi / (√Real.pi / 2) = 2 * √Real.pi := by
-      field_simp
-      rw [Real.sq_sqrt Real.pi_pos.le]
-    rw [finiteGinibreMollifier, hΓ, hr, hc, div_eq_mul_inv _ (√N)]
-  have hk : ENNReal.ofReal (1 / (4 * √Real.pi)) * ENNReal.ofReal (2 * √Real.pi / √N) =
-      2⁻¹ * (ENNReal.ofReal √N)⁻¹ := by
-    rw [← ENNReal.ofReal_mul (by positivity),
-      show 1 / (4 * √Real.pi) * (2 * √Real.pi / √N) = 2⁻¹ * (√N)⁻¹ by field_simp; ring,
-      ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_inv_of_pos two_pos,
-      ENNReal.ofReal_inv_of_pos hs', ENNReal.ofReal_ofNat]
-  have hcount : evariance (countIn A) (finiteGinibreEnsemble N) =
+  rw [Complex.finrank_real_complex] at h
+  have hcount (N : ℕ) : evariance (countIn A) (finiteGinibreEnsemble N) =
       varianceForm volume (finiteGinibreKernel N) (A.indicator 1) :=
     evariance_linStat_finiteGinibreEnsemble N hf hf2
-  rw [hg, interaction_ofReal_norm_sq one_pos (by positivity), ← mul_assoc, hk, hcount,
-    varianceForm_indicator, ENNReal.div_eq_inv_mul, ← mul_assoc,
-    mul_comm (ENNReal.ofReal √N)⁻¹]
-  simp only [ENNReal.rpow_one]
+  simp only [hcount]
+  refine tendsto_varianceForm_indicator_of_tendsto_interaction_one (c := fun N : ℕ ↦ (N : ℝ))
+    hA ?_ h
+  filter_upwards [eventually_ge_atTop 1] with N hN
+  exact ⟨by exact_mod_cast hN, fun z w ↦ by rw [finiteGinibreMollifier]⟩
 
 end LinearStatistics

@@ -192,6 +192,12 @@ private lemma sqrt_mul_integral_inv_sqrt {t : ℝ} (ht : 0 < t) :
 /-- The smooth part of `(2 - v)^{-1/2}`: `(2 - v)^{-1/2} = 2^{-1/2} + v m(v)`. -/
 private def zeroRest (v : ℝ) : ℝ := (√2 * (√2 * √(2 - v) + (2 - v)))⁻¹
 
+private lemma continuousOn_sqrt_mul_zeroRest :
+    ContinuousOn (fun v ↦ √v * zeroRest v) (Icc 0 1) := by
+  refine Real.continuous_sqrt.continuousOn.mul (ContinuousOn.inv₀ (by fun_prop) fun v hv ↦ ?_)
+  have : (0 : ℝ) < 2 - v := by linarith [hv.2]
+  positivity
+
 private lemma exists_hasDerivAt_sqrt_mul_zeroRest {v : ℝ} (hv : v ∈ Ioo (0 : ℝ) 1) :
     ∃ d : ℝ, HasDerivAt (fun v ↦ √v * zeroRest v) d v ∧ 0 ≤ d := by
   have h2 : (0 : ℝ) < 2 - v := by linarith [hv.2]
@@ -213,10 +219,7 @@ private lemma norm_integral_zeroRest_le {t : ℝ} (ht : 0 < t) :
     ‖∫ v in (0 : ℝ)..1, ((√v * zeroRest v : ℝ) : ℂ) * Complex.exp (-(t * v * I))‖ ≤
       2 * zeroRest 1 / t := by
   set h : ℝ → ℝ := fun v ↦ √v * zeroRest v with hh
-  have hcont : ContinuousOn h (Icc 0 1) := by
-    refine Real.continuous_sqrt.continuousOn.mul (ContinuousOn.inv₀ (by fun_prop) fun v hv ↦ ?_)
-    have : (0 : ℝ) < 2 - v := by linarith [hv.2]
-    positivity
+  have hcont : ContinuousOn h (Icc 0 1) := continuousOn_sqrt_mul_zeroRest
   choose! h' hd hpos using fun v (hv : v ∈ Ioo (0 : ℝ) 1) ↦ exists_hasDerivAt_sqrt_mul_zeroRest hv
   have hint : IntervalIntegrable h' volume 0 1 :=
     (intervalIntegrable_iff_integrableOn_Ioc_of_le zero_le_one).2
@@ -342,126 +345,140 @@ private lemma besselStar_zero_eq_integral (t : ℝ) (ht : 0 < t) :
   rw [← h4, h5, h2]
   ring
 
+/-- The integral `∫₀¹ e^{-itv} v^{-1/2} (2 - v)^{-1/2} dv` of the representation of `J₀(t)`. -/
+private def besselZeroIntegral (t : ℝ) : ℂ :=
+  ∫ v in Ioo (0 : ℝ) 1, ((((√v)⁻¹ * (√(2 - v))⁻¹ : ℝ)) : ℂ) * Complex.exp (-(t * v * I))
+
+/-- The limit of `√t` times `besselZeroIntegral t`. -/
+private def besselZeroLimit : ℂ :=
+  ((√2)⁻¹ : ℝ) * (√Real.pi * Complex.exp (-(Real.pi / 4 : ℝ) * I))
+
+/-- The splitting `(2 - v)^{-1/2} = 2^{-1/2} + v m(v)` of the integral. -/
+private lemma besselZeroIntegral_eq_add (t : ℝ) :
+    besselZeroIntegral t = (((√2)⁻¹ : ℝ) : ℂ) * (∫ v in (0 : ℝ)..1, (((√v)⁻¹ : ℝ) : ℂ) *
+      Complex.exp (-(t * v * I))) + ∫ v in (0 : ℝ)..1, ((√v * zeroRest v : ℝ) : ℂ) *
+        Complex.exp (-(t * v * I)) := by
+  have hi1 : IntervalIntegrable (fun v : ℝ ↦ (((√v)⁻¹ : ℝ) : ℂ) *
+      Complex.exp (-(t * v * I))) volume 0 1 := by
+    have h0 : IntervalIntegrable (fun v : ℝ ↦ (√v)⁻¹) volume 0 1 := by
+      refine (intervalIntegrable_rpow' (r := -(1 / 2)) (by norm_num)).congr fun v hv ↦ ?_
+      rw [uIoc_of_le zero_le_one] at hv
+      rw [Real.rpow_neg hv.1.le, ← Real.sqrt_eq_rpow]
+    exact IntervalIntegrable.mul_continuousOn ⟨h0.1.ofReal, h0.2.ofReal⟩ (by fun_prop)
+  have hi2 : IntervalIntegrable (fun v : ℝ ↦ ((√v * zeroRest v : ℝ) : ℂ) *
+      Complex.exp (-(t * v * I))) volume 0 1 := by
+    refine ContinuousOn.intervalIntegrable (ContinuousOn.mul
+      (continuous_ofReal.comp_continuousOn ?_) (by fun_prop))
+    rw [uIcc_of_le zero_le_one]
+    exact continuousOn_sqrt_mul_zeroRest
+  rw [besselZeroIntegral, ← intervalIntegral.integral_const_mul,
+    ← intervalIntegral.integral_add (hi1.const_mul _) hi2, integral_of_le zero_le_one,
+    integral_Ioc_eq_integral_Ioo]
+  refine setIntegral_congr_fun measurableSet_Ioo fun v hv ↦ ?_
+  have h2 : (0 : ℝ) < 2 - v := by linarith [hv.2]
+  have hv0 : √v ≠ 0 := (Real.sqrt_pos.2 hv.1).ne'
+  have e : (√v)⁻¹ * (√(2 - v))⁻¹ = (√2)⁻¹ * (√v)⁻¹ + √v * zeroRest v := by
+    have ha : √2 ≠ 0 := by positivity
+    have hb : √(2 - v) ≠ 0 := (Real.sqrt_pos.2 h2).ne'
+    have hva : √v ^ 2 = v := Real.sq_sqrt hv.1.le
+    have hba : √(2 - v) ^ 2 = 2 - v := Real.sq_sqrt h2.le
+    have haa : √2 ^ 2 = 2 := Real.sq_sqrt zero_le_two
+    unfold zeroRest
+    field_simp
+    linear_combination √(2 - v) * haa - √2 * hba - √(2 - v) * hva
+  rw [e]
+  push_cast
+  ring
+
+/-- `√t ∫₀¹ e^{-itv} v^{-1/2} (2 - v)^{-1/2} dv → 2^{-1/2} √π e^{-iπ/4}`. -/
+private lemma tendsto_sqrt_mul_besselZeroIntegral :
+    Tendsto (fun t : ℝ ↦ (√t : ℂ) * besselZeroIntegral t) atTop (𝓝 besselZeroLimit) := by
+  have hrest : Tendsto (fun t : ℝ ↦ (√t : ℂ) *
+      ∫ v in (0 : ℝ)..1, ((√v * zeroRest v : ℝ) : ℂ) * Complex.exp (-(t * v * I)))
+      atTop (𝓝 0) := by
+    have h0 : Tendsto (fun t : ℝ ↦ 2 * zeroRest 1 * t ^ (-(1 / 2) : ℝ)) atTop (𝓝 0) := by
+      simpa using (tendsto_rpow_neg_atTop (by norm_num : (0 : ℝ) < 1 / 2)).const_mul
+        (2 * zeroRest 1)
+    refine squeeze_zero_norm' ?_ h0
+    filter_upwards [eventually_gt_atTop 0] with t ht
+    rw [norm_mul, norm_real, Real.norm_of_nonneg (Real.sqrt_nonneg _)]
+    refine (mul_le_mul_of_nonneg_left (norm_integral_zeroRest_le ht)
+      (Real.sqrt_nonneg _)).trans_eq ?_
+    rw [Real.rpow_neg ht.le, ← Real.sqrt_eq_rpow]
+    have h1 : √t ≠ 0 := (Real.sqrt_pos.2 ht).ne'
+    field_simp
+    rw [Real.sq_sqrt ht.le]
+    ring
+  have h := ((tendsto_fresnel.comp Real.tendsto_sqrt_atTop).const_mul
+    (((√2)⁻¹ : ℝ) * 2 : ℂ)).add hrest
+  have hL : (((√2)⁻¹ : ℝ) * 2 : ℂ) *
+      (((√Real.pi / 2 : ℝ) : ℂ) * Complex.exp (-(Real.pi / 4 : ℝ) * I)) + 0 =
+        besselZeroLimit := by
+    rw [besselZeroLimit]
+    push_cast
+    ring
+  rw [hL] at h
+  refine h.congr' ?_
+  filter_upwards [eventually_gt_atTop 0] with t ht
+  have hmain : (√t : ℂ) * (∫ v in (0 : ℝ)..1, (((√v)⁻¹ : ℝ) : ℂ) *
+      Complex.exp (-(t * v * I))) = 2 * ∫ y in Ioc 0 √t, fresnelFun I y := by
+    rw [integral_of_le zero_le_one, integral_Ioc_eq_integral_Ioo]
+    exact sqrt_mul_integral_inv_sqrt ht
+  simp only [Function.comp_apply]
+  rw [besselZeroIntegral_eq_add, mul_add, mul_left_comm (√t : ℂ), hmain]
+  ring
+
+/-- `u_0(t) = (2/π) Re (e^{it} √t ∫₀¹ e^{-itv} v^{-1/2} (2 - v)^{-1/2} dv)`. -/
+private lemma besselWave_zero_eq_re {t : ℝ} (ht : 0 < t) : besselWave 0 t =
+    2 / Real.pi * (Complex.exp ((t : ℂ) * I) * ((√t : ℂ) * besselZeroIntegral t)).re := by
+  have h1 : ∫ θ in Ioo (0 : ℝ) (Real.pi / 2), Complex.exp (-(t * (1 - Real.cos θ : ℝ) * I)) =
+      besselZeroIntegral t := integral_exp_one_sub_cos t
+  have h2 : (Complex.exp ((t : ℂ) * I) * besselZeroIntegral t).re =
+      ∫ θ in (0 : ℝ)..(Real.pi / 2), Real.cos (t * Real.cos θ) := by
+    rw [← h1, integral_of_le (by positivity), integral_Ioc_eq_integral_Ioo,
+      ← MeasureTheory.integral_const_mul, ← reCLM_apply, ← reCLM.integral_comp_comm]
+    · refine setIntegral_congr_fun measurableSet_Ioo fun θ _ ↦ ?_
+      rw [reCLM_apply, ← Complex.exp_add,
+        show (t : ℂ) * I + -(t * ((1 - Real.cos θ : ℝ) : ℂ) * I) =
+          ((t * Real.cos θ : ℝ) : ℂ) * I by push_cast; ring, exp_ofReal_mul_I_re]
+    · exact ((Continuous.integrableOn_Icc (by fun_prop)).mono_set Ioo_subset_Icc_self)
+  rw [besselWave, besselStar_zero_eq_integral t ht, ← h2, mul_left_comm (Complex.exp _),
+    re_ofReal_mul, zero_add, ← Real.sqrt_eq_rpow]
+  ring
+
+/-- The main term `√(2/π) cos (t - π/4)` in the form of `besselWave_zero_eq_re`. -/
+private lemma sqrt_mul_cos_eq_re (t : ℝ) : √(2 / Real.pi) * Real.cos (t - Real.pi / 4) =
+    2 / Real.pi * (Complex.exp ((t : ℂ) * I) * besselZeroLimit).re := by
+  have e : Complex.exp ((t : ℂ) * I) * besselZeroLimit =
+      (((√2)⁻¹ * √Real.pi : ℝ) : ℂ) * Complex.exp (((t - Real.pi / 4 : ℝ) : ℂ) * I) := by
+    rw [besselZeroLimit, show (((t - Real.pi / 4 : ℝ) : ℂ) * I) =
+      (t : ℂ) * I + -(Real.pi / 4 : ℝ) * I by push_cast; ring, Complex.exp_add]
+    push_cast
+    ring
+  have c : √(2 / Real.pi) = 2 / Real.pi * ((√2)⁻¹ * √Real.pi) := by
+    have ha : √2 ≠ 0 := by positivity
+    have hb : √Real.pi ≠ 0 := (Real.sqrt_pos.2 Real.pi_pos).ne'
+    have haa : √2 ^ 2 = 2 := Real.sq_sqrt zero_le_two
+    have hbb : √Real.pi ^ 2 = Real.pi := Real.sq_sqrt Real.pi_pos.le
+    rw [Real.sqrt_div zero_le_two]
+    field_simp
+    rw [haa, hbb]
+    ring
+  rw [e, re_ofReal_mul, exp_ofReal_mul_I_re, c]
+  ring
+
 /-- `√r J₀(r) = √(2/π) cos (r - π/4) + o(1)`. -/
 lemma tendsto_besselWave_zero :
     Tendsto (fun r ↦ besselWave 0 r - √(2 / Real.pi) * Real.cos (r - Real.pi / 4)) atTop
       (𝓝 0) := by
-  set J : ℝ → ℂ := fun t ↦ ∫ v in Ioo (0 : ℝ) 1, ((((√v)⁻¹ * (√(2 - v))⁻¹ : ℝ)) : ℂ) *
-    Complex.exp (-(t * v * I))
-  set L : ℂ := ((√2)⁻¹ : ℝ) * (√Real.pi * Complex.exp (-(Real.pi / 4 : ℝ) * I)) with hL
-  have hlim : Tendsto (fun t : ℝ ↦ (√t : ℂ) * J t) atTop (𝓝 L) := by
-    have hrest : Tendsto (fun t : ℝ ↦ (√t : ℂ) *
-        ∫ v in (0 : ℝ)..1, ((√v * zeroRest v : ℝ) : ℂ) * Complex.exp (-(t * v * I)))
-        atTop (𝓝 0) := by
-      have h0 : Tendsto (fun t : ℝ ↦ 2 * zeroRest 1 * t ^ (-(1 / 2) : ℝ)) atTop (𝓝 0) := by
-        simpa using (tendsto_rpow_neg_atTop (by norm_num : (0 : ℝ) < 1 / 2)).const_mul
-          (2 * zeroRest 1)
-      refine squeeze_zero_norm' ?_ h0
-      filter_upwards [eventually_gt_atTop 0] with t ht
-      rw [norm_mul, norm_real, Real.norm_of_nonneg (Real.sqrt_nonneg _)]
-      refine (mul_le_mul_of_nonneg_left (norm_integral_zeroRest_le ht)
-        (Real.sqrt_nonneg _)).trans_eq ?_
-      rw [Real.rpow_neg ht.le, ← Real.sqrt_eq_rpow]
-      have h1 : √t ≠ 0 := (Real.sqrt_pos.2 ht).ne'
-      field_simp
-      rw [Real.sq_sqrt ht.le]
-      ring
-    have h := ((tendsto_fresnel.comp Real.tendsto_sqrt_atTop).const_mul
-      (((√2)⁻¹ : ℝ) * 2 : ℂ)).add hrest
-    have hL' : (((√2)⁻¹ : ℝ) * 2 : ℂ) *
-        (((√Real.pi / 2 : ℝ) : ℂ) * Complex.exp (-(Real.pi / 4 : ℝ) * I)) + 0 = L := by
-      rw [hL]
-      push_cast
-      ring
-    rw [hL'] at h
-    refine h.congr' ?_
-    filter_upwards [eventually_gt_atTop 0] with t ht
-    have hmain : (√t : ℂ) * (∫ v in (0 : ℝ)..1, (((√v)⁻¹ : ℝ) : ℂ) *
-        Complex.exp (-(t * v * I))) = 2 * ∫ y in Ioc 0 √t, fresnelFun I y := by
-      rw [integral_of_le zero_le_one, integral_Ioc_eq_integral_Ioo]
-      exact sqrt_mul_integral_inv_sqrt ht
-    simp only [Function.comp_apply]
-    have hi1 : IntervalIntegrable (fun v : ℝ ↦ (((√v)⁻¹ : ℝ) : ℂ) *
-        Complex.exp (-(t * v * I))) volume 0 1 := by
-      have h0 : IntervalIntegrable (fun v : ℝ ↦ (√v)⁻¹) volume 0 1 := by
-        refine (intervalIntegrable_rpow' (r := -(1 / 2)) (by norm_num)).congr fun v hv ↦ ?_
-        rw [uIoc_of_le zero_le_one] at hv
-        rw [Real.rpow_neg hv.1.le, ← Real.sqrt_eq_rpow]
-      exact IntervalIntegrable.mul_continuousOn ⟨h0.1.ofReal, h0.2.ofReal⟩ (by fun_prop)
-    have hi2 : IntervalIntegrable (fun v : ℝ ↦ ((√v * zeroRest v : ℝ) : ℂ) *
-        Complex.exp (-(t * v * I))) volume 0 1 := by
-      refine ContinuousOn.intervalIntegrable (ContinuousOn.mul
-        (continuous_ofReal.comp_continuousOn ?_) (by fun_prop))
-      rw [uIcc_of_le zero_le_one]
-      refine Real.continuous_sqrt.continuousOn.mul (ContinuousOn.inv₀ (by fun_prop) fun v hv ↦ ?_)
-      have : (0 : ℝ) < 2 - v := by linarith [hv.2]
-      positivity
-    have hsplit : J t = (((√2)⁻¹ : ℝ) : ℂ) * (∫ v in (0 : ℝ)..1, (((√v)⁻¹ : ℝ) : ℂ) *
-        Complex.exp (-(t * v * I))) + ∫ v in (0 : ℝ)..1, ((√v * zeroRest v : ℝ) : ℂ) *
-          Complex.exp (-(t * v * I)) := by
-      rw [← intervalIntegral.integral_const_mul,
-        ← intervalIntegral.integral_add (hi1.const_mul _) hi2, integral_of_le zero_le_one,
-        integral_Ioc_eq_integral_Ioo]
-      refine setIntegral_congr_fun measurableSet_Ioo fun v hv ↦ ?_
-      have h2 : (0 : ℝ) < 2 - v := by linarith [hv.2]
-      have hv0 : √v ≠ 0 := (Real.sqrt_pos.2 hv.1).ne'
-      have e : (√v)⁻¹ * (√(2 - v))⁻¹ = (√2)⁻¹ * (√v)⁻¹ + √v * zeroRest v := by
-        have ha : √2 ≠ 0 := by positivity
-        have hb : √(2 - v) ≠ 0 := (Real.sqrt_pos.2 h2).ne'
-        have hva : √v ^ 2 = v := Real.sq_sqrt hv.1.le
-        have hba : √(2 - v) ^ 2 = 2 - v := Real.sq_sqrt h2.le
-        have haa : √2 ^ 2 = 2 := Real.sq_sqrt zero_le_two
-        unfold zeroRest
-        field_simp
-        linear_combination √(2 - v) * haa - √2 * hba - √(2 - v) * hva
-      rw [e]
-      push_cast
-      ring
-    rw [hsplit, mul_add, mul_left_comm (√t : ℂ), hmain]
-    ring
-  have hJ0 : ∀ t : ℝ, 0 < t → besselWave 0 t =
-      2 / Real.pi * (Complex.exp ((t : ℂ) * I) * ((√t : ℂ) * J t)).re := by
-    intro t ht
-    have h1 : ∫ θ in Ioo (0 : ℝ) (Real.pi / 2), Complex.exp (-(t * (1 - Real.cos θ : ℝ) * I)) =
-        J t := integral_exp_one_sub_cos t
-    have h2 : (Complex.exp ((t : ℂ) * I) * J t).re =
-        ∫ θ in (0 : ℝ)..(Real.pi / 2), Real.cos (t * Real.cos θ) := by
-      rw [← h1, integral_of_le (by positivity), integral_Ioc_eq_integral_Ioo,
-        ← MeasureTheory.integral_const_mul, ← reCLM_apply, ← reCLM.integral_comp_comm]
-      · refine setIntegral_congr_fun measurableSet_Ioo fun θ _ ↦ ?_
-        rw [reCLM_apply, ← Complex.exp_add,
-          show (t : ℂ) * I + -(t * ((1 - Real.cos θ : ℝ) : ℂ) * I) =
-            ((t * Real.cos θ : ℝ) : ℂ) * I by push_cast; ring, exp_ofReal_mul_I_re]
-      · exact ((Continuous.integrableOn_Icc (by fun_prop)).mono_set Ioo_subset_Icc_self)
-    rw [besselWave, besselStar_zero_eq_integral t ht, ← h2, mul_left_comm (Complex.exp _),
-      re_ofReal_mul, zero_add, ← Real.sqrt_eq_rpow]
-    ring
-  have h := ((tendsto_const_nhds (x := L)).sub hlim).norm
+  have h := ((tendsto_const_nhds (x := besselZeroLimit)).sub
+    tendsto_sqrt_mul_besselZeroIntegral).norm
   rw [sub_self, norm_zero] at h
   have h' := h.const_mul (2 / Real.pi)
   rw [mul_zero] at h'
   refine squeeze_zero_norm' ?_ h'
   filter_upwards [eventually_gt_atTop 0] with t ht
-  have hmain : √(2 / Real.pi) * Real.cos (t - Real.pi / 4) =
-      2 / Real.pi * (Complex.exp ((t : ℂ) * I) * L).re := by
-    have e : Complex.exp ((t : ℂ) * I) * L =
-        (((√2)⁻¹ * √Real.pi : ℝ) : ℂ) * Complex.exp (((t - Real.pi / 4 : ℝ) : ℂ) * I) := by
-      rw [hL, show (((t - Real.pi / 4 : ℝ) : ℂ) * I) =
-        (t : ℂ) * I + -(Real.pi / 4 : ℝ) * I by push_cast; ring, Complex.exp_add]
-      push_cast
-      ring
-    have c : √(2 / Real.pi) = 2 / Real.pi * ((√2)⁻¹ * √Real.pi) := by
-      have ha : √2 ≠ 0 := by positivity
-      have hb : √Real.pi ≠ 0 := (Real.sqrt_pos.2 Real.pi_pos).ne'
-      have haa : √2 ^ 2 = 2 := Real.sq_sqrt zero_le_two
-      have hbb : √Real.pi ^ 2 = Real.pi := Real.sq_sqrt Real.pi_pos.le
-      rw [Real.sqrt_div zero_le_two]
-      field_simp
-      rw [haa, hbb]
-      ring
-    rw [e, re_ofReal_mul, exp_ofReal_mul_I_re, c]
-    ring
-  rw [Real.norm_eq_abs, hJ0 t ht, hmain, ← mul_sub, abs_mul,
+  rw [Real.norm_eq_abs, besselWave_zero_eq_re ht, sqrt_mul_cos_eq_re, ← mul_sub, abs_mul,
     abs_of_pos (by positivity : (0 : ℝ) < 2 / Real.pi), abs_sub_comm, ← sub_re, ← mul_sub]
   gcongr
   refine (abs_re_le_norm _).trans ?_

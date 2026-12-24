@@ -13,7 +13,9 @@ public import Mathlib.Analysis.InnerProductSpace.Calculus
 
 The function `u_ν(r) = √r J_ν(r)` satisfies `u'' = -(1 - (ν² - 1/4) / r²) u`, hence
 `u_ν(r) = a cos r + b sin r + O(1/r)`, and the recurrence `u_{ν+1} = (ν + 1/2) u_ν / r - u_ν'`
-shifts the phase by `π/2`.
+shifts the phase by `π/2`. The differential equation gives a function with derivative `O(r⁻²)`,
+hence the limit with its rate. These are the tools for the asymptotics of the Bessel kernel of the
+paper (`LinearStatistics.BesselAsymptotics`).
 
 The differential equation and the Grönwall inequality are copied, with small changes, from
 `PolyInterp/Fuglede/Bessel.lean` of the Lean project of MR4348905 (same author, Apache 2.0).

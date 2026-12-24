@@ -11,7 +11,10 @@ public import TauCeti.Analysis.SpecialFunctions.Bessel.Zonal.Fourier
 /-!
 # The Fourier transform of the indicator of a ball
 
-`𝓕 𝟙_{B(0, r)}(ξ) = r^{d/2} J_{d/2}(2πr|ξ|) / |ξ|^{d/2}` for `ξ ≠ 0`.
+`𝓕 𝟙_{B(0, r)}(ξ) = r^{d/2} J_{d/2}(2πr|ξ|) / |ξ|^{d/2}` for `ξ ≠ 0`. It is the Fourier
+transform of a radial function (`TauCeti.fourier_radial`), and the radial integral of
+`J_{d/2-1}(aρ) ρ^{d/2}` has the primitive `ρ^{d/2} J_{d/2}(aρ) / a`. It gives the Bessel kernel
+of the paper.
 
 Copied, with `Complex.besselJ` instead of the real Bessel function, from
 `PeriodicRiesz/Special/BallEnergy.lean` of the Lean project of MR3742810 (same author,

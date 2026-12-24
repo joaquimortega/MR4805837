@@ -8,3 +8,8 @@
 * **Theorem 2.13**: `K_L` depends on `|x-y|`; `varianceForm(χ_A)=C_L𝓘_1(ϱ_L,χ_A)`, `tendsto_interaction_one_of_weak` (`χ_A∈L¹`), `C'K_{d,1}=π^{(d-5)/2}/(2^dΓ((d+1)/2))`, and M04. M09 with `C=besselIntensity d L`.
 * `map_dist_absolutelyContinuous`: if `volume T=0` then `(volume.prod volume){dist∈T}=0`: `Measure.prod_apply`, translation, polar coordinates `lintegral_eq_lintegral_toSphere_lintegral_Ioi`.
 * The integral of the cosine in (b): by parts, `|∫_1^Lcos(2πs-φ)ds/s|≤1/π`; not Riemann–Lebesgue. Or `TauCeti.norm_integral_mul_cexp_le_of_le_abs_deriv` with `ψ(s)=1/s`.
+
+## Implementation notes (`BesselProcess`)
+* Proposition 2.12: no splitting into `Lr < 1` and `Lr ≥ 1`. The bound `|K_L|² r^{d+1} / L^{d-1} ≤ M` holds off the diagonal, so dominated convergence applies to the difference between the quotient and its oscillating main term on all of `ℝ^d × ℝ^d`.
+* When `[f]_{1/2} = ∞` the sets `r ≥ 1/(n+1)` exhaust the complement of the diagonal.
+* Condition (b): the integral of the cosine over `(1/L, 1)` is bounded by `1` (not `1/π`), by parts.

@@ -12,3 +12,8 @@
   Claim: `sup_{z∈K}∫_{B(z,1)}||K_n|²-|K_n^∞|²|dw` is exponentially small. If `|w|≤(1+λ)/(2λ)`: `|z||w|≤q=(1+λ)/2`, and `||a|²-|b|²|≤|a-b|(|a|+|b|)≤2(n/π)·√n(qe^{1-q})^n/(π(1-q))`. Else `|w|-|z|≥(1+λ)/(2λ)-λ=:κ>0`, both `≤(n/π)e^{-nκ²/2}`. The paper forgets this second case.
   (c): multiply by `C_n`: polynomial times exponential. (b): `∫_{B(z,1)}h_n=∫_{|u|<1}h_n→1` (Lemma 2.17), and (c) with `|z-w|^p≤1`. (a): `∫_{B(z,δ)^c}|K_n|²=K_n(z,z)-∫_{B(z,δ)}|K_n|²≤n/π-∫_{B(z,δ)}|K_n^∞|²+err=(n/π)e^{-nδ²}+err` for `δ≤1`, times `C_n`; for `δ>1` monotone. It is important that `K_n(z,z)≤n/π`: an asymptotic formula is not enough, for any `p>0`, as `C_n n~n^{p/2}`. (d): `|K_n|` symmetric. `ne_top`: `ofReal`.
 * Theorems 2.10, 2.11: `Ω=𝔻`; constants as in the infinite case; `HasCompactSupport`: closed subset of a bounded set. `closure A⊆𝔻`: `tsupport(χ_A)⊆closure A`.
+
+## Implementation notes
+* Lemma 2.17: no change of variables. Outside the disc `h_{p,L} ≤ 2^{(p+2)/2} e^{-δ²L/2} h_{p,L/2}`, and `h_{p,L/2}` has mass one.
+* Lemma 2.18 (a): the tail of the infinite kernel is bounded by `4 e^{-nδ²/2} |K^∞_{n/2}|²`, which gives `(2n/π) e^{-nδ²/2}` instead of the exact Gaussian integral `(n/π) e^{-nδ²}`.
+* The passage from the norm representations to the variances is the same for the infinite and the finite ensembles. It is now in `Ginibre`: `tendsto_varianceForm_of_tendsto_interaction_two` and `tendsto_varianceForm_indicator_of_tendsto_interaction_one`.

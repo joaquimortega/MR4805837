@@ -15,20 +15,17 @@ public import TauCeti.Analysis.SpecialFunctions.Bessel.Zonal.Basic
 /-!
 # Bessel functions of order `d/2`
 
-The asymptotic formula of `J_{d/2}`, and the Bessel kernel as the Fourier transform of a ball.
+The asymptotic formula `J_{d/2}(t) = √(2/(πt)) cos (t - (d+1)π/4) + O(t^{-3/2})`, the Bessel
+kernel of the paper as the Fourier transform of a ball, and its properties: it is a projection
+kernel, it is bounded by its diagonal, and far from the diagonal `|K_L|²` has an explicit main term.
 
-## Implementation notes
-
-* SIMPLIFICATION. In the asymptotics of `J₀` the substitution is `v = 1 - cos θ` in Bessel's
-  integral, and the Fresnel integral is `∫ e^{-ix²} dx`, a limit of Gaussian integrals
-  (`integral_gaussian_complex_Ioi`; the version of `∫ t^{s-1} e^{-zt}` with complex `z` in Tau Ceti
-  was not compiled). Only `√r J₀(r) - √(2/π) cos (r - π/4) → 0` is needed: the rate `O(1/r)` comes
-  from the differential equation.
-* SIMPLIFICATION. The order `ν + 1` follows from the order `ν` by the recurrence alone, since the
-  coefficients of the limit at order `ν` are known.
-* The Fourier transform of the ball is used only for `x ≠ y`; at `x = y` both sides are the volume.
-* The projection property is Parseval's identity on `L¹ ∩ L²`
-  (`MeasureTheory.Integrable.integral_inner_fourier_fourier` of Tau Ceti).
+The asymptotics are proved by induction on the order (see item 2.7 of `NOTEBOOK.md`): the order
+`-1/2` is explicit, the order `0` is in `LinearStatistics.BesselAsymptotics.OrderZero`, and the
+recurrence of `LinearStatistics.BesselAsymptotics.Wave` passes from the order `ν` to `ν + 1`,
+since the coefficients of the limit at order `ν` are known. The same file gives the rate from the
+differential equation of `√r J_ν(r)`. The Fourier transform of the ball, computed in
+`LinearStatistics.BesselAsymptotics.Ball`, is used only for `x ≠ y`; at `x = y` both sides are the
+volume. The projection property is Parseval's identity on `L¹ ∩ L²`.
 -/
 
 @[expose] public noncomputable section
@@ -115,8 +112,8 @@ theorem exists_norm_besselJ_sub_le (d : ℕ) :
 
 variable {d : ℕ}
 
-/-- The volume of the ball of radius `L/2` is the intensity. -/
-private lemma volume_real_ball_half (hd : 1 ≤ d) {L : ℝ} (hL : 0 < L) :
+/-- The volume of the ball of radius `L/2` is the intensity of the Bessel process. -/
+theorem volume_real_ball_half (hd : 1 ≤ d) {L : ℝ} (hL : 0 < L) :
     volume.real (Metric.ball (0 : EuclideanSpace ℝ (Fin d)) (L / 2)) = besselIntensity d L := by
   have : Nonempty (Fin d) := ⟨⟨0, hd⟩⟩
   have := Real.Gamma_pos_of_pos (by positivity : (0 : ℝ) < (d : ℝ) / 2 + 1)

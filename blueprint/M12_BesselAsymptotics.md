@@ -21,3 +21,10 @@ Details of step 5, with `t≥1`:
 * `exists_abs_norm_besselKernel_sq_sub_le`: `t=πLr≥π`. `|K|²r^{d+1}/L^{d-1}=2^{-d}Lr J²(t)=2^{-d}(t/π)J²(t)`; `tJ²=(2/π)cos²(t-θ)+O(1/t)`, `2cos²a=1+cos 2a`: `=(1+cos(2t-(d+1)π/2))/(2^dπ²)+O(1/(Lr))`.
 * *`besselKernel_eq_integral`*: name the source. `integral_exp_inner_ball` (`MR4348905/…/Bessel.lean:196`): `∫_{closedBall 0 1}e^{i⟨x,ξ⟩}=(2π)^{n/2}besselStar(n/2)‖ξ‖` for `n≥1`, **also at `ξ=0`**. Scale by `L/2`: `(L/2)^d(2π)^{d/2}(πLr)^{-d/2}J_{d/2}(πLr)=(L/2r)^{d/2}J_{d/2}(πLr)`; the sphere is null, so open or closed ball does not matter. It needs the private lemmas `integral_pow_two_mul_jacobiMeasure`, `integral_inner_pow_ball(_odd)`, `factorial_two_mul_eq`, and `Ball.Average`. Alternative: `fourier_indicator_ball` (`MR3742810/PeriodicRiesz/Special/BallEnergy.lean:441`), only for `ξ≠0`; `x=y` is then the volume.
 * Plancherel: `MeasureTheory.Lp.norm_fourier_eq`, `MeasureTheory.Lp.inner_fourier_eq` (`Analysis/Fourier/LpSpace.lean`), for classes in `Lp`; the step "the `L²` transform of `1_B` is a.e. the integral" must be written.
+
+## Implementation notes
+* Step 5 (A): after `v = x²` the integral is the Fresnel integral `∫ e^{-ix²} dx`, the limit of Gaussian integrals (`integral_gaussian_complex_Ioi`), with an error `1/T` uniform in the damping. No integral of `v^{-1/2}` on `(0,∞)` is used.
+* For `J₀` only `√r J₀(r) - √(2/π) cos (r - π/4) → 0` is proved; the rate `O(1/r)` comes from step 2.
+* Steps 3 and 6 are one induction on `d` in steps of two: the recurrence shifts the phase by `π/2` (`tendsto_besselWave_add_one`).
+* The Fourier transform of the ball is `fourier_indicator_ball` (`BesselAsymptotics/Ball`, for `ξ ≠ 0`); at `x = y` both sides are the volume (`volume_real_ball_half`, now public).
+* The projection property uses `MeasureTheory.Integrable.integral_inner_fourier_fourier` of Tau Ceti (Parseval on `L¹ ∩ L²`), so no classes in `Lp` are needed.

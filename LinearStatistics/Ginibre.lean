@@ -12,12 +12,14 @@ public import LinearStatistics.EssentialBoundary
 /-!
 # The infinite Ginibre process
 
-Lemma 2.17 and Theorems 2.7 and 2.8 of the paper.
+Lemma 2.17 and Theorems 2.7 and 2.8 of the paper: for the process with kernel `K_L`,
+`Var (∑ f(x)) → (4π)⁻¹ ∫ |∇f|²` and `Var (n_A) / √L → H¹(∂_* A) / (2 π √π)`.
 
-## Implementation notes
-
-* SIMPLIFICATION. In Lemma 2.17 the mass outside a disc of radius `δ` is bounded without the change
-  of variables `z = u / √L`: there `h_{p,L} ≤ 2^{(p+2)/2} e^{-δ² L/2} h_{p,L/2}`.
+The kernel is a projection kernel by a Gaussian integral. Up to a power of `L`, the variance is the
+interaction of the radial mollifiers `h_{p,L}` of Lemma 2.17, `p ∈ {1, 2}`, and the theorems follow
+from the norm representations of Bourgain–Brezis–Mironescu and Dávila. In Lemma 2.17 the mass
+outside a disc of radius `δ` is bounded without the change of variables `z = u / √L`: there
+`h_{p,L} ≤ 2^{(p+2)/2} e^{-δ² L/2} h_{p,L/2}`.
 -/
 
 @[expose] public noncomputable section
@@ -229,6 +231,84 @@ theorem interaction_ofReal_norm_sq {p c : ℝ} (hp : 0 < p) (hc : 0 ≤ c) (K : 
           ‖K z w‖ₑ ^ 2 := by ring
     _ = _ := by rw [ENNReal.div_mul_cancel h0 ht, mul_assoc]
 
+/-- From the norm representation with `p = 2` to the variance: if `g_i` is the weight
+`π |K_i(z, w)|² |z - w|²` of Lemmas 2.17 and 2.18 and its interaction tends to
+`K_{2,2} ∫ |∇f|²`, then the variance for `K_i` tends to `(4π)⁻¹ ∫ |∇f|²`. -/
+theorem tendsto_varianceForm_of_tendsto_interaction_two {ι : Type*} {l : Filter ι} {c : ι → ℝ}
+    {K : ι → ℂ → ℂ → ℂ} {g : ι → ℂ → ℂ → ℝ≥0∞} {f : ℂ → ℝ}
+    (hg : ∀ᶠ i in l, ∀ z w, g i z w = ENNReal.ofReal (Real.pi / Real.Gamma (2 / 2 + 1) *
+      c i ^ (((2 : ℝ) - 2) / 2) * ‖K i z w‖ ^ 2 * dist z w ^ (2 : ℝ)))
+    (h : Tendsto (fun i ↦ interaction 2 (g i) f) l
+      (𝓝 (ENNReal.ofReal (bbmConst 2 2) * gradEnergy 2 f))) :
+    Tendsto (fun i ↦ varianceForm volume (K i) f) l
+      (𝓝 (ENNReal.ofReal (1 / (4 * Real.pi)) * gradEnergy 2 f)) := by
+  rw [bbmConst_two one_le_two, Nat.cast_ofNat] at h
+  have h' := ENNReal.Tendsto.const_mul (a := ENNReal.ofReal (1 / (2 * Real.pi))) h
+    (.inr ENNReal.ofReal_ne_top)
+  rw [← mul_assoc, ← ENNReal.ofReal_mul (by positivity),
+    show 1 / (2 * Real.pi) * (1 / 2) = 1 / (4 * Real.pi) by ring] at h'
+  refine h'.congr' ?_
+  filter_upwards [hg] with i hi
+  have hg' : g i = fun z w ↦ ENNReal.ofReal (Real.pi * ‖K i z w‖ ^ 2 * dist z w ^ (2 : ℝ)) := by
+    funext z w
+    rw [hi, show (2 : ℝ) / 2 + 1 = 2 by norm_num, Real.Gamma_two, sub_self, zero_div,
+      Real.rpow_zero, div_one, mul_one]
+  have hc : ENNReal.ofReal (1 / (2 * Real.pi)) * ENNReal.ofReal Real.pi = 2⁻¹ := by
+    rw [← ENNReal.ofReal_mul (by positivity),
+      show 1 / (2 * Real.pi) * Real.pi = 2⁻¹ by field_simp,
+      ENNReal.ofReal_inv_of_pos two_pos, ENNReal.ofReal_ofNat]
+  rw [hg', interaction_ofReal_norm_sq two_pos Real.pi_pos.le, ← mul_assoc, hc, varianceForm]
+  simp only [ENNReal.rpow_two]
+
+/-- From the norm representation with `p = 1` to the variance of `n_A`: if `g_i` is the weight
+`2 √(π / c_i) |K_i(z, w)|² |z - w|` of Lemmas 2.17 and 2.18 and its interaction tends to
+`K_{2,1} [χ_A]_{BV}`, then `Var (n_A) / √c_i → H¹(∂_* A) / (2 π √π)`. -/
+theorem tendsto_varianceForm_indicator_of_tendsto_interaction_one {ι : Type*} {l : Filter ι}
+    {c : ι → ℝ} {K : ι → ℂ → ℂ → ℂ} {g : ι → ℂ → ℂ → ℝ≥0∞} {A : Set ℂ} (hA : MeasurableSet A)
+    (hg : ∀ᶠ i in l, 0 < c i ∧ ∀ z w, g i z w = ENNReal.ofReal (Real.pi /
+      Real.Gamma (1 / 2 + 1) * c i ^ (((1 : ℝ) - 2) / 2) * ‖K i z w‖ ^ 2 * dist z w ^ (1 : ℝ)))
+    (h : Tendsto (fun i ↦ interaction 1 (g i) (A.indicator 1)) l
+      (𝓝 (ENNReal.ofReal (bbmConst 2 1) * totalVar (A.indicator (1 : ℂ → ℝ))))) :
+    Tendsto (fun i ↦ varianceForm volume (K i) (A.indicator 1) / ENNReal.ofReal √(c i)) l
+      (𝓝 (ENNReal.ofReal (1 / (2 * Real.pi * √Real.pi)) *
+        μHE[1] (TauCeti.essentialBoundary volume A))) := by
+  have hP : totalVar (A.indicator (1 : ℂ → ℝ)) =
+      μHE[1] (TauCeti.essentialBoundary volume A) := by
+    have := perimeter_eq_euclideanHausdorffMeasure (E := ℂ) hA
+    rwa [perimeter, Complex.finrank_real_complex] at this
+  rw [bbmConst_two_one, hP] at h
+  have hπ : √Real.pi ≠ 0 := (Real.sqrt_pos.2 Real.pi_pos).ne'
+  have h' := ENNReal.Tendsto.const_mul (a := ENNReal.ofReal (1 / (4 * √Real.pi))) h
+    (.inr ENNReal.ofReal_ne_top)
+  rw [← mul_assoc, ← ENNReal.ofReal_mul (by positivity),
+    show 1 / (4 * √Real.pi) * (2 / Real.pi) = 1 / (2 * Real.pi * √Real.pi) by
+      field_simp; ring] at h'
+  refine h'.congr' ?_
+  filter_upwards [hg] with i hi
+  obtain ⟨hi0, hi⟩ := hi
+  have hs : 0 < √(c i) := Real.sqrt_pos.2 hi0
+  have hΓ : Real.Gamma (1 / 2 + 1) = √Real.pi / 2 := by
+    rw [Real.Gamma_add_one (by norm_num), Real.Gamma_one_half_eq]; ring
+  have hg' : g i = fun z w ↦ ENNReal.ofReal
+      (2 * √Real.pi / √(c i) * ‖K i z w‖ ^ 2 * dist z w ^ (1 : ℝ)) := by
+    funext z w
+    have hr : c i ^ (((1 : ℝ) - 2) / 2) = (√(c i))⁻¹ := by
+      rw [Real.sqrt_eq_rpow, ← Real.rpow_neg hi0.le]; norm_num
+    have hc : Real.pi / (√Real.pi / 2) = 2 * √Real.pi := by
+      field_simp
+      rw [Real.sq_sqrt Real.pi_pos.le]
+    rw [hi, hΓ, hr, hc, div_eq_mul_inv _ (√(c i))]
+  have hk : ENNReal.ofReal (1 / (4 * √Real.pi)) * ENNReal.ofReal (2 * √Real.pi / √(c i)) =
+      2⁻¹ * (ENNReal.ofReal √(c i))⁻¹ := by
+    rw [← ENNReal.ofReal_mul (by positivity),
+      show 1 / (4 * √Real.pi) * (2 * √Real.pi / √(c i)) = 2⁻¹ * (√(c i))⁻¹ by field_simp; ring,
+      ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_inv_of_pos two_pos,
+      ENNReal.ofReal_inv_of_pos hs, ENNReal.ofReal_ofNat]
+  rw [hg', interaction_ofReal_norm_sq one_pos (by positivity), ← mul_assoc, hk,
+    varianceForm_indicator, ENNReal.div_eq_inv_mul, ← mul_assoc,
+    mul_comm (ENNReal.ofReal √(c i))⁻¹]
+  simp only [ENNReal.rpow_one]
+
 /-- **Theorem 2.7**, for the quadratic form of the variance:
 `½ ∬ |f(z) - f(w)|² |K_L(z, w)|² → (4π)⁻¹ ∫ |∇f|²` for every locally integrable `f`. -/
 theorem tendsto_varianceForm_ginibreKernel {f : ℂ → ℝ} (hf : LocallyIntegrable f) :
@@ -236,25 +316,10 @@ theorem tendsto_varianceForm_ginibreKernel {f : ℂ → ℝ} (hf : LocallyIntegr
       (𝓝 (ENNReal.ofReal (1 / (4 * Real.pi)) * gradEnergy 2 f)) := by
   have h := tendsto_interaction (E := ℂ) (l := atTop) hf (p := 2) one_lt_two
     (isRadialMollifier_ginibreMollifier (p := 2) (by norm_num))
-  rw [Complex.finrank_real_complex, bbmConst_two one_le_two, Nat.cast_ofNat] at h
-  have h' := ENNReal.Tendsto.const_mul (a := ENNReal.ofReal (1 / (2 * Real.pi))) h
-    (.inr ENNReal.ofReal_ne_top)
-  rw [← mul_assoc, ← ENNReal.ofReal_mul (by positivity),
-    show 1 / (2 * Real.pi) * (1 / 2) = 1 / (4 * Real.pi) by ring] at h'
-  refine h'.congr' ?_
-  filter_upwards [eventually_gt_atTop 0] with L hL
-  have hg : (fun z w : ℂ ↦ ginibreMollifier 2 L (dist z w)) = fun z w ↦
-      ENNReal.ofReal (Real.pi * ‖ginibreKernel L z w‖ ^ 2 * dist z w ^ (2 : ℝ)) := by
-    funext z w
-    rw [ginibreMollifier, norm_ginibreKernel hL.le,
-      show (2 : ℝ) / 2 + 1 = 2 by norm_num, Real.Gamma_two, sub_self, zero_div, Real.rpow_zero,
-      div_one, mul_one]
-  have hc : ENNReal.ofReal (1 / (2 * Real.pi)) * ENNReal.ofReal Real.pi = 2⁻¹ := by
-    rw [← ENNReal.ofReal_mul (by positivity),
-      show 1 / (2 * Real.pi) * Real.pi = 2⁻¹ by field_simp,
-      ENNReal.ofReal_inv_of_pos two_pos, ENNReal.ofReal_ofNat]
-  rw [hg, interaction_ofReal_norm_sq two_pos Real.pi_pos.le, ← mul_assoc, hc, varianceForm]
-  simp only [ENNReal.rpow_two]
+  rw [Complex.finrank_real_complex] at h
+  refine tendsto_varianceForm_of_tendsto_interaction_two (c := fun L : ℝ ↦ L) ?_ h
+  filter_upwards [eventually_gt_atTop 0] with L hL z w
+  rw [ginibreMollifier, norm_ginibreKernel hL.le]
 
 /-- **Theorem 2.8**, for the quadratic form of the variance and every Borel set. -/
 theorem tendsto_varianceForm_ginibreKernel_indicator {A : Set ℂ} (hA : MeasurableSet A) :
@@ -266,41 +331,10 @@ theorem tendsto_varianceForm_ginibreKernel_indicator {A : Set ℂ} (hA : Measura
     (locallyIntegrable_const (1 : ℝ)).indicator hA
   have h := tendsto_interaction_one (E := ℂ) (l := atTop) hf
     (isRadialMollifier_ginibreMollifier (p := 1) (by norm_num))
-  have hP : totalVar (A.indicator (1 : ℂ → ℝ)) =
-      μHE[1] (TauCeti.essentialBoundary volume A) := by
-    have := perimeter_eq_euclideanHausdorffMeasure (E := ℂ) hA
-    rwa [perimeter, Complex.finrank_real_complex] at this
-  rw [Complex.finrank_real_complex, bbmConst_two_one, hP] at h
-  have hπ : √Real.pi ≠ 0 := (Real.sqrt_pos.2 Real.pi_pos).ne'
-  have h' := ENNReal.Tendsto.const_mul (a := ENNReal.ofReal (1 / (4 * √Real.pi))) h
-    (.inr ENNReal.ofReal_ne_top)
-  rw [← mul_assoc, ← ENNReal.ofReal_mul (by positivity),
-    show 1 / (4 * √Real.pi) * (2 / Real.pi) = 1 / (2 * Real.pi * √Real.pi) by
-      field_simp; ring] at h'
-  refine h'.congr' ?_
+  rw [Complex.finrank_real_complex] at h
+  refine tendsto_varianceForm_indicator_of_tendsto_interaction_one (c := fun L : ℝ ↦ L) hA ?_ h
   filter_upwards [eventually_gt_atTop 0] with L hL
-  have hs : 0 < √L := Real.sqrt_pos.2 hL
-  have hΓ : Real.Gamma (1 / 2 + 1) = √Real.pi / 2 := by
-    rw [Real.Gamma_add_one (by norm_num), Real.Gamma_one_half_eq]; ring
-  have hg : (fun z w : ℂ ↦ ginibreMollifier 1 L (dist z w)) = fun z w ↦
-      ENNReal.ofReal (2 * √Real.pi / √L * ‖ginibreKernel L z w‖ ^ 2 * dist z w ^ (1 : ℝ)) := by
-    funext z w
-    have hr : L ^ (((1 : ℝ) - 2) / 2) = (√L)⁻¹ := by
-      rw [Real.sqrt_eq_rpow, ← Real.rpow_neg hL.le]; norm_num
-    have hc : Real.pi / (√Real.pi / 2) = 2 * √Real.pi := by
-      field_simp
-      rw [Real.sq_sqrt Real.pi_pos.le]
-    rw [ginibreMollifier, norm_ginibreKernel hL.le, hΓ, hr, hc, div_eq_mul_inv _ (√L)]
-  have hc : ENNReal.ofReal (1 / (4 * √Real.pi)) * ENNReal.ofReal (2 * √Real.pi / √L) =
-      2⁻¹ * (ENNReal.ofReal √L)⁻¹ := by
-    rw [← ENNReal.ofReal_mul (by positivity),
-      show 1 / (4 * √Real.pi) * (2 * √Real.pi / √L) = 2⁻¹ * (√L)⁻¹ by field_simp; ring,
-      ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_inv_of_pos two_pos,
-      ENNReal.ofReal_inv_of_pos hs, ENNReal.ofReal_ofNat]
-  rw [hg, interaction_ofReal_norm_sq one_pos (by positivity), ← mul_assoc, hc,
-    varianceForm_indicator, ENNReal.div_eq_inv_mul, ← mul_assoc,
-    mul_comm (ENNReal.ofReal √L)⁻¹]
-  simp only [ENNReal.rpow_one]
+  exact ⟨hL, fun z w ↦ by rw [ginibreMollifier, norm_ginibreKernel hL.le]⟩
 
 variable {Ω : ℝ → Type*} [∀ L, MeasurableSpace (Ω L)] {P : ∀ L, Measure (Ω L)}
   {N : ∀ L, Ω L → TauCeti.PointMeasure ℂ}
