@@ -164,7 +164,7 @@ theorem norm_coe_rot_le (μ : Rot d) : ‖(μ : Amb d →L[ℝ] Amb d)‖ ≤ 1 
 
 /-- An average of a `C¹` function with compact support composed with contractions is `C¹`. -/
 theorem contDiff_integral_comp_clm {α V : Type*} [MeasurableSpace α] [TopologicalSpace α]
-    [OpensMeasurableSpace α] [SecondCountableTopology α] {ν : Measure α}
+    [OpensMeasurableSpace α] {ν : Measure α}
     [NormedAddCommGroup V] [NormedSpace ℝ V] [FiniteDimensional ℝ V]
     {b : V → ℝ} (hbs : ContDiff ℝ 1 b) (hbc : HasCompactSupport b)
     {R : α → V →L[ℝ] V} (hRc : Continuous R) (hRn : ∀ μ, ‖R μ‖ ≤ 1)

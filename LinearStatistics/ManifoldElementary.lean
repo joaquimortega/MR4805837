@@ -318,10 +318,11 @@ with volume `V`, and let `φ₀, φ₁, …` be an orthonormal basis of eigenfun
 `X_k` be drawn from the harmonic ensemble of frequency `L_k ≥ 0`: the determinantal process for the
 normalized volume with the kernel of the functions of frequency at most `L_k`. If the numbers of
 points increase, the discrepancy of `X_k` tends to `0` almost surely. The variables `X_k` are
-defined on the same probability space, and their joint law is arbitrary. -/
+defined on the same probability space (the condition on the laws implies that `P` is a probability),
+and their joint law is arbitrary. -/
 theorem ae_tendsto_ballDiscrepancy (hd : 1 ≤ d) {V : Measure M} (hV : IsRiemannianVolume d V)
     {φ : ℕ → M → ℝ} {lam : ℕ → ℝ} (h : IsLaplaceEigenbasis d V φ lam)
-    {Ω : Type*} [MeasurableSpace Ω] {P : Measure Ω} [IsProbabilityMeasure P] {L : ℕ → ℝ}
+    {Ω : Type*} [MeasurableSpace Ω] {P : Measure Ω} {L : ℕ → ℝ}
     (hL0 : ∀ k, 0 ≤ L k) (hL : StrictMono fun k ↦ eigenCount lam (L k))
     {X : ∀ k, Ω → Fin (eigenCount lam (L k)) → M}
     (hX : ∀ k, HasLaw (X k)

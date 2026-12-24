@@ -587,10 +587,11 @@ private theorem discr_exists_abs_mean_sub_le [Nonempty M] (hm : 1 ≤ finrank �
 
 /-- **Proposition 2.1**: let `X_k` be drawn from the harmonic ensemble of frequency `L_k`, and let
 the numbers of points increase. Then `D_∞(X_k) → 0` almost surely. The variables `X_k` are defined
-on the same probability space, and their joint law is arbitrary. -/
+on the same probability space (the condition on the laws implies that `P` is a probability), and
+their joint law is arbitrary. -/
 theorem ae_tendsto_discrepancy (hm : 1 ≤ finrank ℝ E)
     {S : BL.SpectralSystem M (TauCeti.riemannianVolume I M)} (hS : S.IsLaplace I)
-    {Ω : Type*} [MeasurableSpace Ω] {P : Measure Ω} [IsProbabilityMeasure P] {L : ℕ → ℝ}
+    {Ω : Type*} [MeasurableSpace Ω] {P : Measure Ω} {L : ℕ → ℝ}
     (hL : StrictMono fun k ↦ (S.idx (L k)).card) {X : ∀ k, Ω → Fin (S.idx (L k)).card → M}
     (hX : ∀ k, HasLaw (X k) (laplaceEnsemble S (L k)) P) :
     ∀ᵐ o ∂P, Tendsto (fun k ↦ discrepancy I (X k o)) atTop (𝓝 0) := by

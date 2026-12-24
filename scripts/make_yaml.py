@@ -108,7 +108,8 @@ automation:
       framework: "Claude Code"
       tool_setup: >-
         One coordinator session: definitions, statements, a proof document per module, merging, the
-        corrected paper. Three independent referee agents reviewed the statements and the proof documents.
+        corrected paper. Three independent referee agents reviewed the statements and the proof documents, and a fourth one the
+        final statements, the notebook and the corrected paper.
         Each implementer worked in its own git worktree with a memory-capped build wrapper; a script listed
         at every merge the statements that had changed.
       cost:

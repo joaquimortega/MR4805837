@@ -48,7 +48,7 @@ variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDim
   [MeasurableSpace E] [BorelSpace E]
 
 /-- The smooth bump of radius `1/(n+1)` at the origin. -/
-def bump (E : Type*) [NormedAddCommGroup E] [InnerProductSpace ℝ E] (n : ℕ) :
+def bump (E : Type*) [NormedAddCommGroup E] (n : ℕ) :
     ContDiffBump (0 : E) :=
   ⟨1 / (2 * (n + 1)), 1 / (n + 1), by positivity, by
     apply one_div_lt_one_div_of_lt <;> [positivity; linarith [n.cast_nonneg (α := ℝ)]]⟩
@@ -60,7 +60,7 @@ def regularize (f : E → ℝ) (n : ℕ) (x : E) : ℝ :=
 private lemma regularize_eq_convolution (f : E → ℝ) (n : ℕ) :
     regularize f n = (bump E n).normed volume ⋆[lsmul ℝ ℝ, volume] f := rfl
 
-omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
+omit [InnerProductSpace ℝ E] [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
 private lemma tendsto_rOut_bump : Tendsto (fun n ↦ (bump E n).rOut) atTop (𝓝 0) :=
   tendsto_one_div_add_atTop_nhds_zero_nat
 
