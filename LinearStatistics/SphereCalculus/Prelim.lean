@@ -121,7 +121,7 @@ theorem trace_clm_smulRight (c : Amb d →L[ℝ] ℝ) (v : Amb d) :
   LinearMap.trace_smulRight (c : Amb d →ₗ[ℝ] ℝ) v
 
 /-- The divergence of a `C¹` field is continuous. -/
-theorem continuous_divergence {Z : Amb d → Amb d} {s : Set (Amb d)} (hs : IsOpen s)
+theorem continuousOn_divergence {Z : Amb d → Amb d} {s : Set (Amb d)} (hs : IsOpen s)
     (hZ : ContDiffOn ℝ 1 Z s) : ContinuousOn (divergence Z) s := by
   have h := hZ.continuousOn_fderiv_of_isOpen hs le_rfl
   have ht : Continuous fun L : Amb d →L[ℝ] Amb d ↦
@@ -134,7 +134,7 @@ theorem continuous_divergence {Z : Amb d → Amb d} {s : Set (Amb d)} (hs : IsOp
 theorem continuous_sphereDiv {φ : Amb d → Amb d} (hφ : ContDiff ℝ 1 φ) :
     Continuous (sphereDiv φ) := by
   have h1 : Continuous fun x : Sph d ↦ divergence φ x :=
-    (continuous_divergence isOpen_univ hφ.contDiffOn).comp_continuous continuous_subtypeVal
+    (continuousOn_divergence isOpen_univ hφ.contDiffOn).comp_continuous continuous_subtypeVal
       fun _ ↦ mem_univ _
   have h2 : Continuous fun x : Sph d ↦ fderiv ℝ φ x x :=
     ((hφ.continuous_fderiv one_ne_zero).comp continuous_subtypeVal).clm_apply
@@ -258,7 +258,7 @@ theorem integral_divergence_sphere_eq_zero {W : Amb d → Amb d} (hd : 1 ≤ d)
       inv_mul_cancel_left₀ ht.ne']
   have hZint : Integrable (divergence Z) := by
     refine (continuousOn_univ.1
-      (continuous_divergence isOpen_univ hZ.contDiffOn)).integrable_of_hasCompactSupport ?_
+      (continuousOn_divergence isOpen_univ hZ.contDiffOn)).integrable_of_hasCompactSupport ?_
     refine (hZc.fderiv ℝ).comp_left (g := fun L : Amb d →L[ℝ] Amb d ↦
       LinearMap.trace ℝ (Amb d) (L : Amb d →ₗ[ℝ] Amb d)) ?_
     simp

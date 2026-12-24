@@ -19,9 +19,6 @@ identity.
 
 * The definitions `homExt`, `IsSphereC1`, `sphereGrad` are in `SphereCalculus.Prelim`, and
   `rotBump`, `sphereRegularize` in `SphereCalculus.Rotations`.
-* The hypothesis `1 ≤ d` is not used in `IsSphereWeakGradient.ae_eq` and in
-  `IsSphereWeakGradient.sphereTotalVar_eq`, and `1 ≤ p` is not used in
-  `sphereInteraction_le_of_sphereRegularize`: the statements hold without them.
 * SIMPLIFICATION: the cut-off in the integration by parts is `χ(|z|²)`, smooth at the origin, and
   `div (χ(|z|²) W) = χ(|z|²) div W` as `W` is normal to the radius.
 * SIMPLIFICATION: in `sphereTotalVar_eq` the retraction `v ↦ 2v / (1 + |v|²)` keeps the norm of the
@@ -141,7 +138,7 @@ theorem IsSphereC1.isSphereWeakGradient (hd : 1 ≤ d) {f : Sph d → ℝ} (hf :
   linarith
 
 /-- Weak gradients are unique. -/
-theorem IsSphereWeakGradient.ae_eq (hd : 1 ≤ d) {f : Sph d → ℝ} {G G' : Sph d → Amb d}
+theorem IsSphereWeakGradient.ae_eq {f : Sph d → ℝ} {G G' : Sph d → Amb d}
     (h : IsSphereWeakGradient f G) (h' : IsSphereWeakGradient f G') :
     G =ᵐ[normSphereMeasure d] G' := by
   set μ : Measure (Amb d) := (normSphereMeasure d).map Subtype.val with hμ
@@ -184,16 +181,16 @@ theorem IsSphereWeakGradient.ae_eq (hd : 1 ≤ d) {f : Sph d → ℝ} {G G' : Sp
   simpa [EuclideanSpace.inner_single_right] using hx i
 
 /-- The energy of a function with weak gradient `G` is `∫ |G|^p`. -/
-theorem IsSphereWeakGradient.sphereGradEnergy_eq (hd : 1 ≤ d) {f : Sph d → ℝ} {G : Sph d → Amb d}
+theorem IsSphereWeakGradient.sphereGradEnergy_eq {f : Sph d → ℝ} {G : Sph d → Amb d}
     (h : IsSphereWeakGradient f G) (p : ℝ) :
     sphereGradEnergy p f = ∫⁻ x, ‖G x‖ₑ ^ p ∂normSphereMeasure d := by
   refine le_antisymm (iInf₂_le G h) (le_iInf₂ fun G' h' ↦ le_of_eq ?_)
   refine lintegral_congr_ae ?_
-  filter_upwards [h.ae_eq hd h'] with x hx
+  filter_upwards [h.ae_eq h'] with x hx
   rw [hx]
 
 /-- If `f` has a weak gradient, then `[f]_{BV} = ∫ |∇f|`. -/
-theorem IsSphereWeakGradient.sphereTotalVar_eq (hd : 1 ≤ d) {f : Sph d → ℝ} {G : Sph d → Amb d}
+theorem IsSphereWeakGradient.sphereTotalVar_eq {f : Sph d → ℝ} {G : Sph d → Amb d}
     (h : IsSphereWeakGradient f G) :
     sphereTotalVar f = ∫⁻ x, ‖G x‖ₑ ∂normSphereMeasure d := by
   have hG := h.integrable_gradient
@@ -506,7 +503,7 @@ theorem lintegral_sphereGrad_sphereRegularize_le (hd : 1 ≤ d) {f : Sph d → �
     rw [hx]
   have hreg := isSphereWeakGradient_sphereRegularize hg hgm hGm n
   have hC := isSphereC1_sphereRegularize hg.integrable n
-  have hae := (hC.isSphereWeakGradient hd).ae_eq hd hreg
+  have hae := (hC.isSphereWeakGradient hd).ae_eq hreg
   rw [sphereRegularize_congr hfg]
   have e1 : ∫⁻ x, ‖sphereGrad (sphereRegularize g n) x‖ₑ ^ p ∂normSphereMeasure d =
       ∫⁻ x, ‖regGradient G₀ n x‖ₑ ^ p ∂normSphereMeasure d := by
@@ -530,7 +527,7 @@ theorem lintegral_sphereGrad_sphereRegularize_le_sphereTotalVar (hd : 1 ≤ d) {
   have hg : Integrable g (normSphereMeasure d) := hf.congr hfg
   have hC := isSphereC1_sphereRegularize hg n
   rw [sphereRegularize_congr hfg,
-    ← (hC.isSphereWeakGradient hd).sphereTotalVar_eq hd]
+    ← (hC.isSphereWeakGradient hd).sphereTotalVar_eq]
   refine iSup_le fun φ ↦ iSup_le fun hφ ↦ iSup_le fun ht ↦ iSup_le fun h1 ↦ ?_
   by_cases htop : sphereTotalVar f = ⊤
   · simp [htop]
@@ -800,7 +797,7 @@ theorem sphereInteraction_sphereRegularize_le {f : Sph d → ℝ}
 
 /-- If all the regularizations satisfy a bound for the interaction, the function satisfies it. -/
 theorem sphereInteraction_le_of_sphereRegularize {f : Sph d → ℝ}
-    (hf : Integrable f (normSphereMeasure d)) {p : ℝ} (hp : 1 ≤ p) {ϱ : ℝ → ℝ≥0∞}
+    (hf : Integrable f (normSphereMeasure d)) {p : ℝ} {ϱ : ℝ → ℝ≥0∞}
     (hϱ : Measurable ϱ) {B : ℝ≥0∞} (hB : ∀ n, sphereInteraction p ϱ (sphereRegularize f n) ≤ B) :
     sphereInteraction p ϱ f ≤ B := by
   obtain ⟨g, hgm, hfg⟩ : ∃ g : Sph d → ℝ, Measurable g ∧ f =ᵐ[normSphereMeasure d] g :=

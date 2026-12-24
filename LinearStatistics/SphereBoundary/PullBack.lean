@@ -206,15 +206,6 @@ private theorem continuous_divergence {Y : EuclideanSpace ℝ (Fin d) → Euclid
     ((LinearMap.trace ℝ (EuclideanSpace ℝ (Fin d))).comp
       (ContinuousLinearMap.coeLM ℝ))).comp (hY.continuous_fderiv one_ne_zero)
 
-private theorem continuous_sphereDiv {Φ : Amb d → Amb d} (hΦ : ContDiff ℝ 1 Φ) :
-    Continuous fun x : Sph d ↦ sphereDiv Φ x := by
-  have h := (hΦ.continuous_fderiv one_ne_zero).comp (continuous_subtypeVal (p := fun x : Amb d ↦
-    x ∈ Metric.sphere (0 : Amb d) 1))
-  have htr : Continuous fun L : Amb d →L[ℝ] Amb d ↦ LinearMap.trace ℝ (Amb d) L :=
-    LinearMap.continuous_of_finiteDimensional
-      ((LinearMap.trace ℝ (Amb d)).comp (ContinuousLinearMap.coeLM ℝ))
-  exact (htr.comp h).sub ((h.clm_apply continuous_subtypeVal).inner continuous_subtypeVal)
-
 /-- The change of variables for real integrals. -/
 theorem integral_normSphereMeasure (hd : 1 ≤ d) (F : Sph d → ℝ) :
     ∫ x, F x ∂normSphereMeasure d = (sphereArea d)⁻¹ *
