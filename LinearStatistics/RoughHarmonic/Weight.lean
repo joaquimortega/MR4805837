@@ -10,8 +10,11 @@ public import Mathlib
 /-!
 # The weight `r / sin² (r/2)`
 
-The integrals of the weight that the proof of Theorem 2.3 uses: its logarithmic growth, the bound
-of the oscillating part and the bound of the error term.
+The integrals of the weight that the proof of Theorem 2.3 of the paper uses (formulas (35), (36)):
+its logarithmic growth, computed with the explicit antiderivative `-2 r cot (r/2) + 4 log sin (r/2)`
+(`roughPrim`), the bound of the oscillating part, by integration by parts against the whole weight,
+and the bound of the error term. The file also has two elementary integrals that
+`HarmonicKernel.lean` uses.
 -/
 
 @[expose] public noncomputable section
@@ -20,6 +23,39 @@ open MeasureTheory Set Filter Topology
 open scoped ENNReal NNReal
 
 namespace LinearStatistics
+
+/-! ### Two elementary integrals -/
+
+/-- `∫_a^b r⁻² dr = a⁻¹ - b⁻¹` for `0 < a ≤ b`. -/
+theorem integral_inv_sq {a b : ℝ} (ha : 0 < a) (hab : a ≤ b) :
+    IntervalIntegrable (fun r : ℝ ↦ (r ^ 2)⁻¹) volume a b ∧
+    ∫ r in a..b, (r ^ 2)⁻¹ = a⁻¹ - b⁻¹ := by
+  have h0 : ∀ r ∈ uIcc a b, r ≠ 0 := fun r hr ↦ by
+    rw [uIcc_of_le hab] at hr
+    exact (ha.trans_le hr.1).ne'
+  have hi : IntervalIntegrable (fun r : ℝ ↦ (r ^ 2)⁻¹) volume a b :=
+    (ContinuousOn.inv₀ (by fun_prop) fun r hr ↦ pow_ne_zero 2 (h0 r hr)).intervalIntegrable
+  refine ⟨hi, ?_⟩
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt (f := fun r : ℝ ↦ -r⁻¹)
+    (fun r hr ↦ (hasDerivAt_inv (h0 r hr)).neg.congr_deriv (neg_neg _)) hi]
+  ring
+
+/-- `∫_a^{π-a} (1/t + 1/(π - t)) dt = 2 log ((π - a) / a)`. -/
+theorem integral_inv_add_inv_sub {a : ℝ} (ha : 0 < a) (hab : a ≤ Real.pi - a) :
+    IntervalIntegrable (fun t : ℝ ↦ t⁻¹ + (Real.pi - t)⁻¹) volume a (Real.pi - a) ∧
+    ∫ t in a..(Real.pi - a), (t⁻¹ + (Real.pi - t)⁻¹) = 2 * Real.log ((Real.pi - a) / a) := by
+  have h1 : IntervalIntegrable (fun t : ℝ ↦ t⁻¹) volume a (Real.pi - a) := by
+    refine (continuousOn_inv₀.mono fun t ht ↦ ?_).intervalIntegrable
+    rw [uIcc_of_le hab] at ht
+    exact (ha.trans_le ht.1).ne'
+  have h2 : IntervalIntegrable (fun t : ℝ ↦ (Real.pi - t)⁻¹) volume a (Real.pi - a) := by
+    refine (ContinuousOn.inv₀ (by fun_prop) fun t ht ↦ ?_).intervalIntegrable
+    rw [uIcc_of_le hab] at ht
+    exact (show 0 < Real.pi - t by linarith [ht.2]).ne'
+  have e : ∫ t in a..(Real.pi - a), (Real.pi - t)⁻¹ = ∫ t in a..(Real.pi - a), t⁻¹ := by
+    rw [intervalIntegral.integral_comp_sub_left (fun t ↦ t⁻¹), sub_sub_cancel]
+  refine ⟨h1.add h2, ?_⟩
+  rw [intervalIntegral.integral_add h1 h2, e, integral_inv_of_pos ha (ha.trans_le hab), two_mul]
 
 /-! ### The weight `r / sin² (r/2)` -/
 
@@ -147,6 +183,28 @@ theorem tendsto_integral_roughWeight_div_log :
   field_simp
   ring
 
+/-- The derivative of the weight is at most `(π² + π³) / r²` on `(0, π]`. -/
+private lemma abs_deriv_roughWeight_le {r : ℝ} (h0 : 0 < r) (hπ : r ≤ Real.pi) :
+    |1 / Real.sin (r / 2) ^ 2 - r * Real.cos (r / 2) / Real.sin (r / 2) ^ 3| ≤
+      (Real.pi ^ 2 + Real.pi ^ 3) / r ^ 2 := by
+  have hs := sin_half_pos h0 hπ
+  have hsl := div_pi_le_sin_half h0.le hπ
+  have hr0 : 0 < r / Real.pi := by positivity
+  have h1 : 1 / Real.sin (r / 2) ^ 2 ≤ Real.pi ^ 2 / r ^ 2 := by
+    refine (one_div_le_one_div_of_le (pow_pos hr0 2)
+      (pow_le_pow_left₀ hr0.le hsl 2)).trans_eq ?_
+    rw [div_pow, one_div_div]
+  have h2 : r * |Real.cos (r / 2)| / Real.sin (r / 2) ^ 3 ≤ Real.pi ^ 3 / r ^ 2 := by
+    have h3 : r * |Real.cos (r / 2)| / Real.sin (r / 2) ^ 3 ≤ r / (r / Real.pi) ^ 3 :=
+      div_le_div₀ h0.le (mul_le_of_le_one_right h0.le (Real.abs_cos_le_one _))
+        (pow_pos hr0 3) (pow_le_pow_left₀ hr0.le hsl 3)
+    refine h3.trans_eq ?_
+    field_simp
+  refine (abs_sub _ _).trans ?_
+  rw [add_div, abs_of_nonneg (by positivity : 0 ≤ 1 / Real.sin (r / 2) ^ 2), abs_div,
+    abs_mul, abs_of_pos h0, abs_of_pos (pow_pos hs 3)]
+  exact add_le_add h1 h2
+
 /-- The oscillating part is bounded. -/
 theorem abs_integral_roughWeight_mul_cos_le {L : ℕ} (hL : 2 ≤ L) {Λ φ : ℝ}
     (hΛ : 2 * (L : ℝ) ≤ Λ) :
@@ -201,54 +259,24 @@ theorem abs_integral_roughWeight_mul_cos_le {L : ℕ} (hL : 2 ≤ L) {Λ φ : �
     rw [div_mul_div_comm, mul_one]
     exact div_le_div_of_nonneg_left (by positivity) two_pos haΛ
   have hint : |∫ r in a..(Real.pi - a), w' r * v r| ≤ (Real.pi ^ 2 + Real.pi ^ 3) / 2 := by
-    have hg : IntervalIntegrable (fun r : ℝ ↦ (Real.pi ^ 2 + Real.pi ^ 3) / Λ * (r ^ 2)⁻¹)
-        volume a (Real.pi - a) := by
-      refine ContinuousOn.intervalIntegrable_of_Icc hab (continuousOn_const.mul
-        (ContinuousOn.inv₀ (by fun_prop) fun r hr ↦ ?_))
-      exact pow_ne_zero 2 (hmem r hr).1.ne'
+    obtain ⟨hsq, hF⟩ := integral_inv_sq ha0 hab
     have h := intervalIntegral.norm_integral_le_of_norm_le hab (f := fun r ↦ w' r * v r)
-      (.of_forall fun r hr ↦ ?_) hg
+      (g := fun r ↦ (Real.pi ^ 2 + Real.pi ^ 3) / Λ * (r ^ 2)⁻¹) (.of_forall fun r hr ↦ ?_)
+      (hsq.const_mul _)
     · rw [Real.norm_eq_abs, intervalIntegral.integral_const_mul] at h
-      refine h.trans ?_
-      have hF : ∫ r in a..(Real.pi - a), (r ^ 2)⁻¹ = a⁻¹ - (Real.pi - a)⁻¹ := by
-        have hd : ∀ r ∈ uIcc a (Real.pi - a),
-            HasDerivAt (fun r : ℝ ↦ -r⁻¹) (r ^ 2)⁻¹ r := by
-          intro r hr
-          rw [uIcc_of_le hab] at hr
-          exact (hasDerivAt_inv (hmem r hr).1.ne').neg.congr_deriv (neg_neg _)
-        rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hd
-          (ContinuousOn.intervalIntegrable_of_Icc hab
-            (ContinuousOn.inv₀ (by fun_prop) fun r hr ↦ pow_ne_zero 2 (hmem r hr).1.ne'))]
-        ring
       have hF' : ∫ r in a..(Real.pi - a), (r ^ 2)⁻¹ ≤ a⁻¹ := by
         rw [hF]
         exact sub_le_self _ (inv_nonneg.2 (by linarith))
-      refine (mul_le_mul_of_nonneg_left hF' (by positivity)).trans ?_
+      refine h.trans ((mul_le_mul_of_nonneg_left hF' (by positivity)).trans ?_)
       rw [← div_eq_mul_inv, div_div, mul_comm Λ]
       exact div_le_div_of_nonneg_left (by positivity) two_pos haΛ
-    · obtain ⟨h0, hπ, hs⟩ := hmem r (Ioc_subset_Icc_self hr)
-      have hsl := div_pi_le_sin_half h0.le hπ
-      have hr0 : 0 < r / Real.pi := by positivity
-      have h1 : 1 / Real.sin (r / 2) ^ 2 ≤ Real.pi ^ 2 / r ^ 2 := by
-        refine (one_div_le_one_div_of_le (pow_pos hr0 2)
-          (pow_le_pow_left₀ hr0.le hsl 2)).trans_eq ?_
-        rw [div_pow, one_div_div]
-      have h2 : r * |Real.cos (r / 2)| / Real.sin (r / 2) ^ 3 ≤ Real.pi ^ 3 / r ^ 2 := by
-        have h3 : r * |Real.cos (r / 2)| / Real.sin (r / 2) ^ 3 ≤ r / (r / Real.pi) ^ 3 :=
-          div_le_div₀ h0.le (mul_le_of_le_one_right h0.le (Real.abs_cos_le_one _))
-            (pow_pos hr0 3) (pow_le_pow_left₀ hr0.le hsl 3)
-        refine h3.trans_eq ?_
-        field_simp
-      have h4 : |w' r| ≤ (Real.pi ^ 2 + Real.pi ^ 3) / r ^ 2 := by
-        refine (abs_sub _ _).trans ?_
-        rw [add_div, abs_of_nonneg (by positivity : 0 ≤ 1 / Real.sin (r / 2) ^ 2), abs_div,
-          abs_mul, abs_of_pos h0, abs_of_pos (pow_pos hs 3)]
-        exact add_le_add h1 h2
+    · obtain ⟨h0, hπ, _⟩ := hmem r (Ioc_subset_Icc_self hr)
       have h5 : |v r| ≤ 1 / Λ := by
         simp only [hv, abs_div, abs_of_pos hΛ0]
         exact div_le_div_of_nonneg_right (Real.abs_sin_le_one _) hΛ0.le
       rw [Real.norm_eq_abs, abs_mul]
-      refine (mul_le_mul h4 h5 (abs_nonneg _) (by positivity)).trans_eq ?_
+      refine (mul_le_mul (abs_deriv_roughWeight_le h0 hπ) h5 (abs_nonneg _)
+        (by positivity)).trans_eq ?_
       field_simp
   have h1 := hwv _ ⟨hab, le_rfl⟩
   have h2 := hwv _ ⟨le_rfl, hab⟩
@@ -278,32 +306,14 @@ theorem integral_roughWeight_div_sin_le {L : ℕ} (hL : 2 ≤ L) :
     ((continuousOn_roughWeight ha0 (by linarith)).div (by fun_prop) fun r hr ↦
       mul_ne_zero hL0.ne' (hmem r hr).2.2.ne').intervalIntegrable_of_Icc hab
   refine ⟨hi, ?_⟩
-  have hsq : ContinuousOn (fun r : ℝ ↦ (r ^ 2)⁻¹) (Icc a (Real.pi - a)) :=
-    ContinuousOn.inv₀ (by fun_prop) fun r hr ↦ pow_ne_zero 2 (hmem r hr).1.ne'
-  have hsqi := hsq.intervalIntegrable_of_Icc (μ := volume) hab
-  have hsum : IntervalIntegrable (fun r : ℝ ↦ r⁻¹ + (Real.pi - r)⁻¹) volume a (Real.pi - a) :=
-    ((ContinuousOn.inv₀ (by fun_prop) fun r hr ↦ (hmem r hr).1.ne').add
-      (ContinuousOn.inv₀ (by fun_prop) fun r hr ↦
-        (sub_pos.2 (hmem r hr).2.1).ne')).intervalIntegrable_of_Icc hab
+  obtain ⟨hsqi, hsqv⟩ := integral_inv_sq ha0 hab
+  obtain ⟨hsum, hsumv⟩ := integral_inv_add_inv_sub ha0 hab
   have h1 : ∫ r in a..(Real.pi - a), (r ^ 2)⁻¹ ≤ L := by
-    have hd : ∀ r ∈ uIcc a (Real.pi - a), HasDerivAt (fun r : ℝ ↦ -r⁻¹) (r ^ 2)⁻¹ r := by
-      intro r hr
-      rw [uIcc_of_le hab] at hr
-      exact (hasDerivAt_inv (hmem r hr).1.ne').neg.congr_deriv (neg_neg _)
-    rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hd hsqi]
     have e : a⁻¹ = L := by rw [haL, one_div, inv_inv]
     have : 0 ≤ (Real.pi - a)⁻¹ := inv_nonneg.2 (by linarith)
     linarith
   have h2 : ∫ r in a..(Real.pi - a), (r⁻¹ + (Real.pi - r)⁻¹) ≤ 2 * (Real.pi * L) := by
-    have i1 : IntervalIntegrable (fun r : ℝ ↦ r⁻¹) volume a (Real.pi - a) :=
-      (ContinuousOn.inv₀ (by fun_prop) fun r hr ↦
-        (hmem r hr).1.ne').intervalIntegrable_of_Icc hab
-    have i2 : IntervalIntegrable (fun r : ℝ ↦ (Real.pi - r)⁻¹) volume a (Real.pi - a) :=
-      (ContinuousOn.inv₀ (by fun_prop) fun r hr ↦
-        (sub_pos.2 (hmem r hr).2.1).ne').intervalIntegrable_of_Icc hab
-    have e : ∫ r in a..(Real.pi - a), (Real.pi - r)⁻¹ = ∫ r in a..(Real.pi - a), r⁻¹ := by
-      rw [intervalIntegral.integral_comp_sub_left (fun r ↦ r⁻¹), sub_sub_cancel]
-    rw [intervalIntegral.integral_add i1 i2, e, integral_inv_of_pos ha0 (by linarith), ← two_mul]
+    rw [hsumv]
     refine mul_le_mul_of_nonneg_left ?_ zero_le_two
     refine (Real.log_le_self (div_nonneg (by linarith) ha0.le)).trans ?_
     rw [haL, div_div_eq_mul_div, div_one]

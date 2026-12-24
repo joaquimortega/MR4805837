@@ -14,14 +14,13 @@ public import LinearStatistics.RoughHarmonic.Weight
 /-!
 # Rough linear statistics of the harmonic ensemble
 
-Theorem 2.3 of the paper.
-
-## Implementation notes
-
-SIMPLIFICATION: `∫ r / sin² (r/2)` is computed with the antiderivative
-`-2 r cot (r/2) + 4 log sin (r/2)`, and the oscillating term is integrated by parts against the
-whole weight, so the splitting `4/r + bounded` is not needed. For the mollifiers the integral over
-`[δ, π]` is bounded by the same estimates as in the computation of `C_L`.
+Theorem 2.3 of the paper: for a Borel set `A ⊆ 𝕊^d` the variance of the number of points of the
+harmonic ensemble in `A`, divided by `N^{1-1/d} log N`, tends to a constant times the perimeter of
+`A`. The variance is `C_L / 2` times the interaction of `χ_A` against the functions
+`ϱ_L(r) = K_L(r)² r / C_L`, which are radial mollifiers on the sphere, so that Theorem 2.4 applies.
+The asymptotics of `C_L` (formulas (35), (36)) come from the asymptotic formula (17) and the
+integrals of the weight `r / sin² (r/2)` (`RoughHarmonic/Weight.lean`); the constant of the paper is
+not correct (see items 1.2 and 1.3 of `NOTEBOOK.md`).
 -/
 
 @[expose] public noncomputable section
@@ -57,12 +56,11 @@ private lemma inner_circlePoint (hd : 1 ≤ d) (r : ℝ) :
 /-- `|K_L(x, y)|² = k_L(d(x, y))`. -/
 private lemma norm_sq_eq_harmonicProfile (hd : 1 ≤ d) (L : ℕ) (x y : Sph d) :
     ‖harmonicKernel d L x y‖ ^ 2 = harmonicProfile d L (geoDist x y) := by
-  have h := abs_real_inner_le_norm (x : EuclideanSpace ℝ (Fin (d + 1))) y
-  rw [norm_eq_of_mem_sphere x, norm_eq_of_mem_sphere y, one_mul, abs_le] at h
-  unfold harmonicProfile harmonicKernel geoDist
-  rw [inner_circlePoint hd, Real.cos_arccos h.1 h.2]
+  unfold harmonicProfile harmonicKernel
+  rw [inner_circlePoint hd, cos_geoDist]
 
-private lemma geoDist_circlePoint (hd : 1 ≤ d) {r : ℝ} (h0 : 0 ≤ r) (hπ : r ≤ Real.pi) :
+/-- The points of the great circle at parameters `0` and `r ∈ [0, π]` are at distance `r`. -/
+private lemma geoDist_zero_circlePoint (hd : 1 ≤ d) {r : ℝ} (h0 : 0 ≤ r) (hπ : r ≤ Real.pi) :
     geoDist (circlePoint d 0) (circlePoint d r) = r := by
   unfold geoDist
   rw [inner_circlePoint hd, Real.arccos_cos h0 hπ]
@@ -111,7 +109,7 @@ private lemma exists_integral_roughInt_ends_le (hd : 1 ≤ d) :
       harmonicProfile d L r ≤ (C * (L : ℝ) ^ d / (1 + L * r)) ^ 2 := by
     intro r h0 hπ
     have h := hK L (by omega) (circlePoint d 0) (circlePoint d r)
-    rw [geoDist_circlePoint hd h0 hπ] at h
+    rw [geoDist_zero_circlePoint hd h0 hπ] at h
     exact pow_le_pow_left₀ (norm_nonneg _) h 2
   have hbound : ∀ x y B : ℝ, x ≤ y → y - x = a →
       (∀ r ∈ Icc x y, roughInt d L r ≤ B) → (∫ r in x..y, roughInt d L r) ≤ B * a := by
@@ -190,15 +188,81 @@ private lemma exists_abs_harmonicProfile_sub_le (hd : 1 ≤ d) :
   refine ⟨C, κ, φ, hC, hκ, fun L hL r hr ↦ ?_⟩
   have h0 : 0 ≤ r := le_trans (by positivity) hr.1
   have hπ : r ≤ Real.pi := hr.2.trans (sub_le_self _ (by positivity))
-  have hg := geoDist_circlePoint hd h0 hπ
+  have hg := geoDist_zero_circlePoint hd h0 hπ
   have h' := h L hL (circlePoint d 0) (circlePoint d r) (hg.symm ▸ hr.1) (hg.symm ▸ hr.2)
   rwa [hg] at h'
 
-private lemma jacobiConst_pos (d : ℕ) : 0 < jacobiConst d := by
-  have := Real.Gamma_pos_of_pos (show (0 : ℝ) < d / 2 + 1 by positivity)
-  have := Real.Gamma_pos_of_pos (show (0 : ℝ) < d + 1 by positivity)
-  unfold jacobiConst
-  positivity
+/-- On the middle interval, `∫ g_L / L^{d-1}` is `2^{d-1} c_d κ_L` times the integral of
+`w (1 + cos)`, up to a bounded error. -/
+private lemma abs_integral_roughInt_middle_sub_le (hd : 1 ≤ d) {C k φ : ℝ} (hC : 0 ≤ C) {L : ℕ}
+    (hL : 2 ≤ L)
+    (hA : ∀ r ∈ Icc (1 / (L : ℝ)) (Real.pi - 1 / L),
+      |harmonicProfile d L r * (Real.sin (r / 2) ^ (d + 1) * Real.cos (r / 2) ^ (d - 1)) /
+          (L : ℝ) ^ (d - 1) -
+        jacobiConst d * k * (1 + Real.cos ((2 * L + d) * r - φ))| ≤ C / (L * Real.sin r)) :
+    |(∫ r in (1 / (L : ℝ))..(Real.pi - 1 / L), roughInt d L r) / (L : ℝ) ^ (d - 1) -
+      2 ^ (d - 1) * (jacobiConst d * k) *
+        ((∫ r in (1 / (L : ℝ))..(Real.pi - 1 / L), roughWeight r) +
+          ∫ r in (1 / (L : ℝ))..(Real.pi - 1 / L),
+            roughWeight r * Real.cos ((2 * L + d) * r - φ))| ≤
+      2 ^ (d - 1) * (C * (3 * Real.pi ^ 3 / 2)) := by
+  have hpi := Real.pi_gt_three
+  have hL' : (2 : ℝ) ≤ L := by exact_mod_cast hL
+  obtain ⟨hi, hle⟩ := integral_roughWeight_div_sin_le hL
+  set c := jacobiConst d
+  set a : ℝ := 1 / L
+  have ha0 : 0 < a := by positivity
+  have ha1 : a ≤ 1 / 2 := one_div_le_one_div_of_le two_pos hL'
+  have hab : a ≤ Real.pi - a := by linarith
+  have : (0 : ℝ) < (L : ℝ) ^ (d - 1) := by positivity
+  set h : ℝ → ℝ := fun r ↦ roughWeight r * (c * k * (1 + Real.cos ((2 * L + d) * r - φ)))
+    with hh
+  have hcont := continuousOn_roughWeight (b := Real.pi - a) ha0 (by linarith)
+  have hwi : IntervalIntegrable roughWeight volume a (Real.pi - a) :=
+    hcont.intervalIntegrable_of_Icc hab
+  have hwci : IntervalIntegrable (fun r ↦ roughWeight r * Real.cos ((2 * L + d) * r - φ))
+      volume a (Real.pi - a) := (hcont.mul (by fun_prop)).intervalIntegrable_of_Icc hab
+  have hint : ∫ r in a..(Real.pi - a), h r = c * k * ((∫ r in a..(Real.pi - a), roughWeight r) +
+      ∫ r in a..(Real.pi - a), roughWeight r * Real.cos ((2 * L + d) * r - φ)) := by
+    have e : h = fun r ↦ c * k *
+        (roughWeight r + roughWeight r * Real.cos ((2 * L + d) * r - φ)) := by
+      funext r
+      simp only [hh]
+      ring
+    rw [e, intervalIntegral.integral_const_mul, intervalIntegral.integral_add hwi hwci]
+  have hhi : IntervalIntegrable h volume a (Real.pi - a) :=
+    (hcont.mul (by fun_prop)).intervalIntegrable_of_Icc hab
+  have hgi : IntervalIntegrable (fun r ↦ roughInt d L r / (L : ℝ) ^ (d - 1)) volume
+      a (Real.pi - a) := ((continuous_roughInt hd L).intervalIntegrable _ _).div_const _
+  have e : (∫ r in a..(Real.pi - a), roughInt d L r) / (L : ℝ) ^ (d - 1) -
+      2 ^ (d - 1) * (c * k) * ((∫ r in a..(Real.pi - a), roughWeight r) +
+        ∫ r in a..(Real.pi - a), roughWeight r * Real.cos ((2 * L + d) * r - φ)) =
+      ∫ r in a..(Real.pi - a),
+        (roughInt d L r / (L : ℝ) ^ (d - 1) - 2 ^ (d - 1) * h r) := by
+    rw [intervalIntegral.integral_sub hgi (hhi.const_mul _), intervalIntegral.integral_div,
+      intervalIntegral.integral_const_mul, hint]
+    ring
+  rw [e]
+  have hb := intervalIntegral.norm_integral_le_of_norm_le hab
+    (f := fun r ↦ roughInt d L r / (L : ℝ) ^ (d - 1) - 2 ^ (d - 1) * h r)
+    (g := fun r ↦ 2 ^ (d - 1) * C * (roughWeight r / (L * Real.sin r)))
+    (.of_forall fun r hr ↦ by
+      have hr' : r ∈ Icc a (Real.pi - a) := Ioc_subset_Icc_self hr
+      have h0 := ha0.trans_le hr'.1
+      have hπ : r < Real.pi := by linarith [hr'.2]
+      have h2 : roughInt d L r / (L : ℝ) ^ (d - 1) - 2 ^ (d - 1) * h r =
+          2 ^ (d - 1) * roughWeight r * (harmonicProfile d L r *
+            (Real.sin (r / 2) ^ (d + 1) * Real.cos (r / 2) ^ (d - 1)) / (L : ℝ) ^ (d - 1) -
+            c * k * (1 + Real.cos ((2 * L + d) * r - φ))) := by
+        rw [roughInt_eq hd L h0 hπ]
+        simp only [hh]
+        ring
+      have hw := roughWeight_nonneg h0.le
+      rw [h2, Real.norm_eq_abs, abs_mul, abs_of_nonneg (mul_nonneg (by positivity) hw)]
+      refine (mul_le_mul_of_nonneg_left (hA r hr') (mul_nonneg (by positivity) hw)).trans_eq ?_
+      ring) (hi.const_mul _)
+  rw [Real.norm_eq_abs, intervalIntegral.integral_const_mul, mul_assoc] at hb
+  exact hb.trans (mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left hle hC) (by positivity))
 
 /-- The asymptotics of `∫₀^π g_L`. -/
 private lemma tendsto_integral_roughInt (hd : 1 ≤ d) :
@@ -229,64 +293,7 @@ private lemma tendsto_integral_roughInt (hd : 1 ≤ d) :
   have hRlim : Tendsto (fun L ↦ R L / Real.log L) atTop (𝓝 0) := by
     refine hbdd R (2 ^ (d - 1) * (C * (3 * Real.pi ^ 3 / 2))) ?_
     filter_upwards [eventually_ge_atTop 2] with L hL
-    have hL' : (2 : ℝ) ≤ L := by exact_mod_cast hL
-    set a : ℝ := 1 / L with haL
-    have ha0 : 0 < a := by positivity
-    have ha1 : a ≤ 1 / 2 := one_div_le_one_div_of_le two_pos hL'
-    have hab : a ≤ Real.pi - a := by linarith
-    have : (0 : ℝ) < (L : ℝ) ^ (d - 1) := by positivity
-    set h : ℝ → ℝ := fun r ↦ roughWeight r * (c * κ L * (1 + Real.cos ((2 * L + d) * r - φ L)))
-      with hh
-    have hwi : IntervalIntegrable roughWeight volume a (Real.pi - a) :=
-      (continuousOn_roughWeight ha0 (by linarith)).intervalIntegrable_of_Icc hab
-    have hwci : IntervalIntegrable (fun r ↦ roughWeight r * Real.cos ((2 * L + d) * r - φ L))
-        volume a (Real.pi - a) :=
-      ((continuousOn_roughWeight ha0 (by linarith)).mul (by fun_prop)).intervalIntegrable_of_Icc
-        hab
-    have hint : ∫ r in a..(Real.pi - a), h r = c * κ L * (W L + V L) := by
-      have e : h = fun r ↦ c * κ L *
-          (roughWeight r + roughWeight r * Real.cos ((2 * L + d) * r - φ L)) := by
-        funext r
-        simp only [hh]
-        ring
-      rw [e, intervalIntegral.integral_const_mul, intervalIntegral.integral_add hwi hwci]
-    have hhi : IntervalIntegrable h volume a (Real.pi - a) :=
-      ((continuousOn_roughWeight ha0 (by linarith)).mul (by fun_prop)).intervalIntegrable_of_Icc
-        hab
-    have hgi : IntervalIntegrable (fun r ↦ roughInt d L r / (L : ℝ) ^ (d - 1)) volume
-        a (Real.pi - a) := ((continuous_roughInt hd L).intervalIntegrable _ _).div_const _
-    have e : R L = ∫ r in a..(Real.pi - a),
-        (roughInt d L r / (L : ℝ) ^ (d - 1) - 2 ^ (d - 1) * h r) := by
-      rw [intervalIntegral.integral_sub hgi (hhi.const_mul _),
-        intervalIntegral.integral_div, intervalIntegral.integral_const_mul, hint]
-      simp only [hR, hM, ← haL]
-      ring
-    obtain ⟨hi, hle⟩ := integral_roughWeight_div_sin_le hL
-    rw [← haL] at hi hle
-    rw [e]
-    have hb := intervalIntegral.norm_integral_le_of_norm_le hab
-      (f := fun r ↦ roughInt d L r / (L : ℝ) ^ (d - 1) - 2 ^ (d - 1) * h r)
-      (g := fun r ↦ 2 ^ (d - 1) * C * (roughWeight r / (L * Real.sin r)))
-      (.of_forall fun r hr ↦ by
-        have hr' : r ∈ Icc a (Real.pi - a) := Ioc_subset_Icc_self hr
-        have h0 := ha0.trans_le hr'.1
-        have hπ : r < Real.pi := by linarith [hr'.2]
-        have h1 := hA L hL r hr'
-        have h2 : roughInt d L r / (L : ℝ) ^ (d - 1) - 2 ^ (d - 1) * h r =
-            2 ^ (d - 1) * roughWeight r * (harmonicProfile d L r *
-              (Real.sin (r / 2) ^ (d + 1) * Real.cos (r / 2) ^ (d - 1)) / (L : ℝ) ^ (d - 1) -
-              c * κ L * (1 + Real.cos ((2 * L + d) * r - φ L))) := by
-          rw [roughInt_eq hd L h0 hπ]
-          simp only [hh]
-          ring
-        have hw := roughWeight_nonneg h0.le
-        rw [h2, Real.norm_eq_abs, abs_mul,
-          abs_of_nonneg (mul_nonneg (by positivity) hw)]
-        refine (mul_le_mul_of_nonneg_left h1 (mul_nonneg (by positivity) hw)).trans_eq ?_
-        ring) (hi.const_mul _)
-    rw [Real.norm_eq_abs, intervalIntegral.integral_const_mul, mul_assoc] at hb
-    exact hb.trans (mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left hle hC.le)
-      (by positivity))
+    exact abs_integral_roughInt_middle_sub_le hd hC.le hL (hA L hL)
   have hVlim : Tendsto (fun L ↦ V L / Real.log L) atTop (𝓝 0) := by
     refine hbdd V (Real.pi ^ 2 + (Real.pi ^ 2 + Real.pi ^ 3) / 2) ?_
     filter_upwards [eventually_ge_atTop 2] with L hL
@@ -336,6 +343,43 @@ private lemma tendsto_integral_roughInt (hd : 1 ≤ d) :
   simp only [hW]
   ring
 
+/-- Away from the diagonal, `g_L ≤ L^{d-1} 2^{d-1} (2 c_d K π²/δ + C w / (L sin r))`. -/
+private lemma roughInt_le_of_le (hd : 1 ≤ d) {C k φ K δ r : ℝ} (hδ : 0 < δ) (hk : k ≤ K)
+    (hK : 0 ≤ K) {L : ℕ} (hL : 0 < L) (hr : δ ≤ r) (hπ : r < Real.pi)
+    (hA : |harmonicProfile d L r * (Real.sin (r / 2) ^ (d + 1) * Real.cos (r / 2) ^ (d - 1)) /
+          (L : ℝ) ^ (d - 1) -
+        jacobiConst d * k * (1 + Real.cos ((2 * L + d) * r - φ))| ≤ C / (L * Real.sin r)) :
+    roughInt d L r ≤ (L : ℝ) ^ (d - 1) * 2 ^ (d - 1) *
+      (2 * jacobiConst d * K * (Real.pi ^ 2 / δ) + C * (roughWeight r / (L * Real.sin r))) := by
+  have h0 := hδ.trans_le hr
+  have hc0 := jacobiConst_pos d
+  set c := jacobiConst d
+  have : (0 : ℝ) < (L : ℝ) ^ (d - 1) := by positivity
+  have hw := roughWeight_nonneg h0.le
+  have hw1 : roughWeight r ≤ Real.pi ^ 2 / δ :=
+    (roughWeight_le h0 hπ.le).trans (div_le_div_of_nonneg_left (by positivity) hδ hr)
+  have h2 : c * k * (1 + Real.cos ((2 * L + d) * r - φ)) ≤ 2 * c * K := by
+    have h4 := Real.cos_le_one ((2 * L + d) * r - φ)
+    have h5 := Real.neg_one_le_cos ((2 * L + d) * r - φ)
+    refine (mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hk hc0.le)
+      (show 0 ≤ 1 + Real.cos ((2 * L + d) * r - φ) by linarith)).trans ?_
+    have h7 := mul_le_mul_of_nonneg_left (show 1 + Real.cos ((2 * L + d) * r - φ) ≤ 2 by
+      linarith) (mul_nonneg hc0.le hK)
+    linarith
+  set Q := harmonicProfile d L r *
+    (Real.sin (r / 2) ^ (d + 1) * Real.cos (r / 2) ^ (d - 1)) / (L : ℝ) ^ (d - 1) with hQ
+  have hQle : Q ≤ 2 * c * K + C / (L * Real.sin r) := by linarith [(abs_le.1 hA).2]
+  have e : roughInt d L r = (L : ℝ) ^ (d - 1) * 2 ^ (d - 1) * (roughWeight r * Q) := by
+    rw [roughInt_eq hd L h0 hπ, hQ]
+    field_simp
+  rw [e]
+  refine mul_le_mul_of_nonneg_left ?_ (by positivity)
+  refine (mul_le_mul_of_nonneg_left hQle hw).trans ?_
+  rw [mul_add]
+  refine add_le_add ?_ (le_of_eq (by ring))
+  rw [mul_comm]
+  exact mul_le_mul_of_nonneg_left hw1 (by positivity)
+
 /-- Away from the diagonal the integral of `g_L` is `O(L^{d-1})`. -/
 private lemma exists_integral_roughInt_far_le (hd : 1 ≤ d) {δ : ℝ} (hδ : 0 < δ) (hδ1 : δ ≤ 1) :
     ∃ B : ℝ, ∀ᶠ L : ℕ in atTop, ∫ r in δ..Real.pi, roughInt d L r ≤ B * (L : ℝ) ^ (d - 1) := by
@@ -363,7 +407,7 @@ private lemma exists_integral_roughInt_far_le (hd : 1 ≤ d) {δ : ℝ} (hδ : 0
   refine add_le_add ?_ (hends L hL).2
   obtain ⟨hi, hle⟩ := integral_roughWeight_div_sin_le hL
   rw [← haL] at hi hle
-  set A : ℝ := 2 * c * |K| * (Real.pi ^ 2 / δ) with hAdef
+  set A : ℝ := 2 * c * |K| * (Real.pi ^ 2 / δ)
   have hsub : uIcc δ (Real.pi - a) ⊆ uIcc a (Real.pi - a) := by
     rw [uIcc_of_le hab, uIcc_of_le (haδ.trans hab)]
     exact Icc_subset_Icc_left haδ
@@ -380,38 +424,9 @@ private lemma exists_integral_roughInt_far_le (hd : 1 ≤ d) {δ : ℝ} (hδ : 0
     refine (ae_restrict_iff' measurableSet_Ioc).2 (.of_forall fun r hr ↦ ?_)
     exact hnonneg r (Ioc_subset_Icc_self hr)
   have hpt : ∀ r ∈ Icc δ (Real.pi - a), roughInt d L r ≤ (L : ℝ) ^ (d - 1) * 2 ^ (d - 1) *
-      (A + C * (roughWeight r / (L * Real.sin r))) := by
-    intro r hr
-    have h0 := hδ.trans_le hr.1
-    have hπ : r < Real.pi := by linarith [hr.2]
-    have h1 := hA L hL r ⟨haδ.trans hr.1, hr.2⟩
-    have hw := roughWeight_nonneg h0.le
-    have hw1 : roughWeight r ≤ Real.pi ^ 2 / δ :=
-      (roughWeight_le h0 hπ.le).trans (div_le_div_of_nonneg_left (by positivity) hδ hr.1)
-    have h2 : c * κ L * (1 + Real.cos ((2 * L + d) * r - φ L)) ≤ 2 * c * |K| := by
-      have h3 : κ L ≤ |K| := (hK ⟨L, rfl⟩).trans (le_abs_self K)
-      have h4 := Real.cos_le_one ((2 * L + d) * r - φ L)
-      have h5 := Real.neg_one_le_cos ((2 * L + d) * r - φ L)
-      have h6 := mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left h3 hc0.le)
-        (show 0 ≤ 1 + Real.cos ((2 * L + d) * r - φ L) by linarith)
-      refine h6.trans ?_
-      have h7 := mul_le_mul_of_nonneg_left (show 1 + Real.cos ((2 * L + d) * r - φ L) ≤ 2 by
-        linarith) (mul_nonneg hc0.le (abs_nonneg K))
-      linarith
-    set Q := harmonicProfile d L r *
-      (Real.sin (r / 2) ^ (d + 1) * Real.cos (r / 2) ^ (d - 1)) / (L : ℝ) ^ (d - 1) with hQ
-    have hQle : Q ≤ 2 * c * |K| + C / (L * Real.sin r) := by
-      linarith [(abs_le.1 h1).2]
-    have e : roughInt d L r = (L : ℝ) ^ (d - 1) * 2 ^ (d - 1) * (roughWeight r * Q) := by
-      rw [roughInt_eq hd L h0 hπ, hQ]
-      field_simp
-    rw [e]
-    refine mul_le_mul_of_nonneg_left ?_ (by positivity)
-    refine (mul_le_mul_of_nonneg_left hQle hw).trans ?_
-    rw [mul_add, hAdef]
-    refine add_le_add ?_ (le_of_eq (by ring))
-    rw [mul_comm]
-    exact mul_le_mul_of_nonneg_left hw1 (by positivity)
+      (A + C * (roughWeight r / (L * Real.sin r))) := fun r hr ↦
+    roughInt_le_of_le hd hδ ((hK ⟨L, rfl⟩).trans (le_abs_self K)) (abs_nonneg K) (by omega) hr.1
+      (by linarith [hr.2]) (hA L hL r ⟨haδ.trans hr.1, hr.2⟩)
   refine (intervalIntegral.integral_mono_on hab (hint _ _)
     ((intervalIntegrable_const.add (hi'.const_mul _)).const_mul _) hpt).trans ?_
   rw [intervalIntegral.integral_const_mul,
@@ -426,6 +441,10 @@ private lemma exists_integral_roughInt_far_le (hd : 1 ≤ d) {δ : ℝ} (hδ : 0
   refine h2.trans_eq ?_
   ring
 
+/-- The area `ω_n` is positive. -/
+private lemma sphereArea_pos' (n : ℕ) : 0 < sphereArea n := HarmonicEnsemble.sphereArea_pos n
+
+/-- The integral of `k_L(r) r sin^{d-1} r` on `(δ, π)` as a Lebesgue integral. -/
 private lemma lintegral_ofReal_roughInt (hd : 1 ≤ d) (L : ℕ) {δ : ℝ} (hδ : 0 ≤ δ)
     (hδπ : δ ≤ Real.pi) :
     ∫⁻ r in Ioo δ Real.pi, ENNReal.ofReal (harmonicProfile d L r * r) *
@@ -443,12 +462,8 @@ private lemma lintegral_ofReal_roughInt (hd : 1 ≤ d) (L : ℕ) {δ : ℝ} (hδ
 private lemma roughMass_eq (hd : 1 ≤ d) (L : ℕ) :
     roughMass d L = ENNReal.ofReal (sphereArea (d - 1) / sphereArea d *
       ∫ r in (0 : ℝ)..Real.pi, roughInt d L r) := by
-  have h : 0 ≤ sphereArea (d - 1) / sphereArea d := by
-    have h1 : ∀ n : ℕ, 0 ≤ sphereArea n := fun n ↦ by
-      have := Real.Gamma_pos_of_pos (show (0 : ℝ) < ((n : ℝ) + 1) / 2 by positivity)
-      unfold sphereArea
-      positivity
-    exact div_nonneg (h1 _) (h1 _)
+  have h : 0 ≤ sphereArea (d - 1) / sphereArea d :=
+    (div_pos (sphereArea_pos' _) (sphereArea_pos' _)).le
   rw [roughMass, sphereMass, lintegral_ofReal_roughInt hd L le_rfl Real.pi_pos.le,
     ENNReal.ofReal_mul h]
 
@@ -459,37 +474,31 @@ private lemma tendsto_pow_mul_log_div (hd : 1 ≤ d) :
     Tendsto (fun L : ℕ ↦ (L : ℝ) ^ (d - 1) * Real.log L /
       ((spherePolysDim d L : ℝ) ^ (1 - 1 / (d : ℝ)) * Real.log (spherePolysDim d L))) atTop
       (𝓝 ((2 / Real.Gamma (d + 1)) ^ (1 - 1 / (d : ℝ)) * d)⁻¹) := by
-  set ν : ℝ := 2 / Real.Gamma (d + 1) with hν
   have hd' : (0 : ℝ) < d := by exact_mod_cast hd
-  have hν0 : 0 < ν :=
-    div_pos two_pos (Real.Gamma_pos_of_pos (show (0 : ℝ) < d + 1 by positivity))
+  have hG := Real.Gamma_pos_of_pos (show (0 : ℝ) < d + 1 by positivity)
+  have hν0 : 0 < 2 / Real.Gamma (d + 1) := div_pos two_pos hG
   have hlog : Tendsto (fun L : ℕ ↦ Real.log L) atTop atTop :=
     Real.tendsto_log_atTop.comp tendsto_natCast_atTop_atTop
   have hNL := tendsto_spherePolysDim_div hd
-  rw [← hν] at hNL
-  have h1 := hNL.rpow_const (p := 1 - 1 / (d : ℝ)) (Or.inl hν0.ne')
   have h2 := ((hNL.log hν0.ne').div_atTop hlog).add (tendsto_const_nhds (x := (d : ℝ)))
   rw [zero_add] at h2
-  have h3 := (h1.mul h2).inv₀ (mul_ne_zero (Real.rpow_pos_of_pos hν0 _).ne' hd'.ne')
+  have h3 := (tendsto_pow_div_spherePolysDim_rpow hd).mul (h2.inv₀ hd'.ne')
+  have e0 : (Real.Gamma (d + 1) / 2) ^ (1 - 1 / (d : ℝ)) * (d : ℝ)⁻¹ =
+      ((2 / Real.Gamma (d + 1)) ^ (1 - 1 / (d : ℝ)) * d)⁻¹ := by
+    rw [mul_inv, ← Real.inv_rpow hν0.le, inv_div]
+  rw [e0] at h3
   refine h3.congr' ?_
-  filter_upwards [eventually_ge_atTop 2, hNL.eventually (lt_mem_nhds hν0)] with L hL hpos
+  filter_upwards [eventually_ge_atTop 2,
+    (tendsto_spherePolysDim_atTop hd).eventually_gt_atTop 0] with L hL hN0
   have hL' : (2 : ℝ) ≤ L := by exact_mod_cast hL
-  have hL0 : (0 : ℝ) < L := by linarith
+  have : (0 : ℝ) < L := by linarith
   have hlogL : 0 < Real.log L := Real.log_pos (by linarith)
-  set N : ℝ := (spherePolysDim d L : ℝ)
-  have hN0 : 0 < N := by
-    have h := mul_pos hpos (pow_pos hL0 d)
-    rwa [div_mul_cancel₀ _ (pow_pos hL0 d).ne'] at h
-  have e1 : (N / (L : ℝ) ^ d) ^ (1 - 1 / (d : ℝ)) =
-      N ^ (1 - 1 / (d : ℝ)) / (L : ℝ) ^ (d - 1) := by
-    rw [Real.div_rpow hN0.le (by positivity), ← Real.rpow_natCast_mul hL0.le,
-      ← Real.rpow_natCast (L : ℝ) (d - 1), Nat.cast_sub hd, Nat.cast_one, mul_one_sub,
-      mul_one_div_cancel hd'.ne']
-  have e2 : Real.log (N / (L : ℝ) ^ d) / Real.log L + d = Real.log N / Real.log L := by
+  have e : Real.log ((spherePolysDim d L : ℝ) / (L : ℝ) ^ d) / Real.log L + d =
+      Real.log (spherePolysDim d L) / Real.log L := by
     rw [Real.log_div hN0.ne' (by positivity), Real.log_pow]
     field_simp
     ring
-  rw [e1, e2, div_mul_div_comm, inv_div]
+  rw [e, inv_div, div_mul_div_comm]
 
 /-- The constant of Theorem 2.3, from `B_d`, `K_{d,1}` and `π_L ∼ 2 L^d / Γ(d+1)`. -/
 private lemma roughConst_eq (hd : 1 ≤ d) :
@@ -504,27 +513,11 @@ private lemma roughConst_eq (hd : 1 ≤ d) :
   set κ₀ : ℝ := 2⁻¹ * (B * (ν ^ (1 - 1 / (d : ℝ)) * d)⁻¹) with hκ₀
   have : (0 : ℝ) < d := by exact_mod_cast hd
   have hG1 := Real.Gamma_pos_of_pos (show (0 : ℝ) < d + 1 by positivity)
-  have : ∀ n : ℕ, 0 < sphereArea n := fun n ↦ by
-    have := Real.Gamma_pos_of_pos (show (0 : ℝ) < ((n : ℝ) + 1) / 2 by positivity)
-    unfold sphereArea
-    positivity
   have hωK : sphereArea (d - 1) / sphereArea d * bbmConst d 1 = Real.pi⁻¹ := by
-    have e : (((d - 1 : ℕ) : ℝ) + 1) / 2 = (d : ℝ) / 2 := by
-      rw [Nat.cast_sub hd, Nat.cast_one, sub_add_cancel]
-    have := Real.Gamma_pos_of_pos (show (0 : ℝ) < (d : ℝ) / 2 by positivity)
-    have := Real.Gamma_pos_of_pos (show (0 : ℝ) < ((d : ℝ) + 1) / 2 by positivity)
-    have hs : √Real.pi ^ 2 = Real.pi := Real.sq_sqrt Real.pi_pos.le
-    have hp : Real.pi ^ (((d : ℝ) + 1) / 2) = Real.pi ^ ((d : ℝ) / 2) * √Real.pi := by
-      rw [Real.sqrt_eq_rpow, ← Real.rpow_add Real.pi_pos]
-      ring_nf
-    have h2 : Real.Gamma (((1 : ℝ) + 1) / 2) = 1 := by norm_num
-    have : 0 < √Real.pi := Real.sqrt_pos.2 Real.pi_pos
-    have : 0 < Real.pi ^ ((d : ℝ) / 2) := Real.rpow_pos_of_pos Real.pi_pos _
-    unfold sphereArea bbmConst
-    rw [e, h2, hp]
-    have := Real.pi_ne_zero
+    have := sphereArea_pos' d
+    have := sphereArea_pos' (d - 1)
+    rw [bbmConst_one hd]
     field_simp
-    rw [hs]
   have hBK : B * bbmConst d 1 = 2 ^ (d + 2) * Real.Gamma ((d : ℝ) / 2 + 1) ^ 2 /
       (Real.pi ^ 2 * Real.Gamma (d + 1) ^ 2) := by
     have e : B * bbmConst d 1 = 2 ^ (d + 2) * Real.Gamma ((d : ℝ) / 2 + 1) ^ 2 /
@@ -589,16 +582,10 @@ private lemma evariance_countIn_eq (hd : 1 ≤ d) {A : Set (Sph d)} (hA : Measur
       ENNReal.ofReal (harmonicProfile d L (geoDist x y)) := by
     rw [← norm_sq_eq_harmonicProfile hd, ← ofReal_norm,
       ENNReal.ofReal_pow (norm_nonneg _)]
-  have h0 : 0 ≤ geoDist x y := Real.arccos_nonneg _
+  have h0 : 0 ≤ geoDist x y := geoDist_nonneg x y
   simp only [hker, ENNReal.rpow_one]
   rcases h0.eq_or_lt with h | h
-  · have hxy : x = y := by
-      have h2 := abs_real_inner_le_norm (x : EuclideanSpace ℝ (Fin (d + 1))) y
-      rw [norm_eq_of_mem_sphere x, norm_eq_of_mem_sphere y, one_mul, abs_le] at h2
-      have h3 : (1 : ℝ) ≤ inner ℝ (x : EuclideanSpace ℝ (Fin (d + 1))) y :=
-        Real.arccos_eq_zero.1 h.symm
-      exact Subtype.ext ((inner_eq_one_iff_of_norm_eq_one
-        (norm_eq_of_mem_sphere x) (norm_eq_of_mem_sphere y)).1 (le_antisymm h2.2 h3))
+  · have hxy : x = y := geoDist_eq_zero_iff.1 h.symm
     simp [hxy]
   · have hr0 : ENNReal.ofReal (geoDist x y) ≠ 0 := (ENNReal.ofReal_pos.2 h).ne'
     rw [ENNReal.ofReal_mul (harmonicProfile_nonneg _ _ _)]
@@ -633,53 +620,84 @@ theorem tendsto_roughMass (hd : 1 ≤ d) :
   have hD : 0 < (L : ℝ) ^ (d - 1) * Real.log L := mul_pos (by positivity) hlog
   rw [roughMass_eq hd, ← ENNReal.ofReal_div_of_pos hD, mul_div_assoc]
 
+/-- The limit `B_d` of `C_L / (L^{d-1} log L)` is positive. -/
+private lemma roughLimit_pos (d : ℕ) :
+    0 < 2 ^ (d + 2) * sphereArea (d - 1) * Real.Gamma ((d : ℝ) / 2 + 1) ^ 2 /
+      (Real.pi * sphereArea d * Real.Gamma (d + 1) ^ 2) := by
+  have := Real.Gamma_pos_of_pos (show (0 : ℝ) < d / 2 + 1 by positivity)
+  have := Real.Gamma_pos_of_pos (show (0 : ℝ) < d + 1 by positivity)
+  have := sphereArea_pos' d
+  have := sphereArea_pos' (d - 1)
+  positivity
+
+/-- Eventually `0 < C_L < ∞`. -/
+private lemma eventually_roughMass_ne (hd : 1 ≤ d) :
+    ∀ᶠ L : ℕ in atTop, roughMass d L ≠ 0 ∧ roughMass d L ≠ ⊤ := by
+  filter_upwards [(tendsto_roughMass hd).eventually_ne
+    (ENNReal.ofReal_pos.2 (roughLimit_pos d)).ne'] with L hL
+  refine ⟨fun h ↦ hL (by rw [h, ENNReal.zero_div]), ?_⟩
+  rw [roughMass_eq hd]
+  exact ENNReal.ofReal_ne_top
+
+private lemma measurable_ofReal_harmonicProfile_mul (hd : 1 ≤ d) (L : ℕ) :
+    Measurable fun r ↦ ENNReal.ofReal (harmonicProfile d L r * r) :=
+  ((continuous_harmonicProfile hd L).mul continuous_id).measurable.ennreal_ofReal
+
+/-- The integral on the sphere of a radial function divided by `C_L`. -/
+private lemma lintegral_comp_geoDist_div_roughMass (hd : 1 ≤ d) (L : ℕ) (y : Sph d)
+    {F : ℝ → ℝ≥0∞} (hF : Measurable F) :
+    ∫⁻ x, F (geoDist x y) / roughMass d L ∂normSphereMeasure d =
+      sphereMass d F / roughMass d L := by
+  rw [lintegral_comp_geoDist hd y (F := fun r ↦ F r / roughMass d L) (hF.div_const _),
+    sphereMass]
+  simp only [div_eq_mul_inv]
+  rw [mul_assoc, ← lintegral_mul_const _ (by fun_prop)]
+  congr 1
+  exact lintegral_congr fun r ↦ mul_right_comm _ _ _
+
+/-- The mass of `K_L(r)² r` on `[δ, π]` is at most `(ω_{d-1}/ω_d) B L^{d-1}`. -/
+private lemma sphereMass_indicator_le (hd : 1 ≤ d) {δ B : ℝ} (hδ : 0 ≤ δ) (hδπ : δ ≤ Real.pi)
+    {L : ℕ} (hB : ∫ r in δ..Real.pi, roughInt d L r ≤ B * (L : ℝ) ^ (d - 1)) :
+    sphereMass d ((Ici δ).indicator fun r ↦ ENNReal.ofReal (harmonicProfile d L r * r)) ≤
+      ENNReal.ofReal (sphereArea (d - 1) / sphereArea d * (B * (L : ℝ) ^ (d - 1))) := by
+  set F : ℝ → ℝ≥0∞ := (Ici δ).indicator fun r ↦ ENNReal.ofReal (harmonicProfile d L r * r)
+    with hF
+  have hc0 : 0 ≤ sphereArea (d - 1) / sphereArea d :=
+    (div_pos (sphereArea_pos' _) (sphereArea_pos' _)).le
+  rw [sphereMass, ENNReal.ofReal_mul hc0]
+  gcongr
+  have e : ∀ r, F r * ENNReal.ofReal (Real.sin r ^ (d - 1)) = (Ici δ).indicator
+      (fun r ↦ ENNReal.ofReal (harmonicProfile d L r * r) *
+        ENNReal.ofReal (Real.sin r ^ (d - 1))) r := fun r ↦ by
+    by_cases h : r ∈ Ici δ
+    · simp only [hF, indicator_of_mem h]
+    · simp only [hF, indicator_of_notMem h, zero_mul]
+  simp only [e]
+  rw [setLIntegral_indicator measurableSet_Ici]
+  have hsub : Ici δ ∩ Ioo 0 Real.pi ⊆ Ico δ Real.pi := fun r hr ↦ ⟨hr.1, hr.2.2⟩
+  refine (lintegral_mono_set hsub).trans ?_
+  rw [setLIntegral_congr Ioo_ae_eq_Ico.symm, lintegral_ofReal_roughInt hd L hδ hδπ]
+  exact ENNReal.ofReal_le_ofReal hB
+
 /-- The functions `ϱ_L = C_L⁻¹ K_L² d` are radial mollifiers on the sphere. -/
 theorem isSphereMollifier_harmonicProfile (hd : 1 ≤ d) :
     IsSphereMollifier d atTop fun (L : ℕ) (r : ℝ) ↦
       ENNReal.ofReal (harmonicProfile d L r * r) / roughMass d L := by
-  have hcont : ∀ L : ℕ, Measurable fun r ↦ ENNReal.ofReal (harmonicProfile d L r * r) := fun L ↦
-    (((continuous_harmonicProfile hd L).mul continuous_id).measurable).ennreal_ofReal
+  have hcont := measurable_ofReal_harmonicProfile_mul hd
   have hlim := tendsto_roughMass hd
-  set B : ℝ := 2 ^ (d + 2) * sphereArea (d - 1) * Real.Gamma ((d : ℝ) / 2 + 1) ^ 2 /
-    (Real.pi * sphereArea d * Real.Gamma (d + 1) ^ 2)
-  have hω : ∀ n : ℕ, 0 < sphereArea n := fun n ↦ by
-    have := Real.Gamma_pos_of_pos (show (0 : ℝ) < ((n : ℝ) + 1) / 2 by positivity)
-    unfold sphereArea
-    positivity
-  have hB0 : 0 < B := by
-    have := Real.Gamma_pos_of_pos (show (0 : ℝ) < d / 2 + 1 by positivity)
-    have := Real.Gamma_pos_of_pos (show (0 : ℝ) < d + 1 by positivity)
-    have := hω d
-    have := hω (d - 1)
-    positivity
-  have hBne : ENNReal.ofReal B ≠ 0 := (ENNReal.ofReal_pos.2 hB0).ne'
-  have hmass : ∀ᶠ L : ℕ in atTop, roughMass d L ≠ 0 ∧ roughMass d L ≠ ⊤ := by
-    filter_upwards [hlim.eventually_ne hBne] with L hL
-    refine ⟨fun h ↦ hL (by rw [h, ENNReal.zero_div]), ?_⟩
-    rw [roughMass_eq hd]
-    exact ENNReal.ofReal_ne_top
-  have hgeo : ∀ (L : ℕ) (y : Sph d) (F : ℝ → ℝ≥0∞), Measurable F →
-      ∫⁻ x, F (geoDist x y) / roughMass d L ∂normSphereMeasure d =
-        sphereMass d F / roughMass d L := by
-    intro L y F hF
-    rw [lintegral_comp_geoDist hd y (F := fun r ↦ F r / roughMass d L) (hF.div_const _),
-      sphereMass]
-    simp only [div_eq_mul_inv]
-    rw [mul_assoc, ← lintegral_mul_const _ (by fun_prop)]
-    congr 1
-    exact lintegral_congr fun r ↦ mul_right_comm _ _ _
+  have hBne := (ENNReal.ofReal_pos.2 (roughLimit_pos d)).ne'
+  have hmass := eventually_roughMass_ne hd
   refine ⟨fun L ↦ (hcont L).div_const _, fun y ↦ ?_, fun y δ hδ ↦ ?_⟩
   · refine tendsto_const_nhds.congr' ?_
     filter_upwards [hmass] with L hL
-    rw [hgeo L y _ (hcont L)]
+    rw [lintegral_comp_geoDist_div_roughMass hd L y (hcont L)]
     exact (ENNReal.div_self hL.1 hL.2).symm
   · set δ' := min δ 1
     have hδ'0 : 0 < δ' := lt_min hδ one_pos
     have hδ'1 : δ' ≤ 1 := min_le_right _ _
     have hpi := Real.pi_gt_three
     obtain ⟨Bf, hBf⟩ := exists_integral_roughInt_far_le hd hδ'0 hδ'1
-    set c : ℝ := sphereArea (d - 1) / sphereArea d with hc
-    have hc0 : 0 < c := div_pos (hω _) (hω _)
+    set c : ℝ := sphereArea (d - 1) / sphereArea d
     have hlog : Tendsto (fun L : ℕ ↦ Real.log L) atTop atTop :=
       Real.tendsto_log_atTop.comp tendsto_natCast_atTop_atTop
     have h0 := ENNReal.tendsto_ofReal ((tendsto_const_nhds (x := c * Bf)).div_atTop hlog)
@@ -688,38 +706,23 @@ theorem isSphereMollifier_harmonicProfile (hd : 1 ≤ d) :
     rw [ENNReal.zero_div] at h1
     refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds h1
       (.of_forall fun _ ↦ zero_le) ?_
-    filter_upwards [hBf, hmass, eventually_ge_atTop 2] with L hL _ hL2
+    filter_upwards [hBf, eventually_ge_atTop 2] with L hL hL2
     have hL' : (2 : ℝ) ≤ L := by exact_mod_cast hL2
-    have hP : (0 : ℝ) < (L : ℝ) ^ (d - 1) := by positivity
     have hlogL : 0 < Real.log L := Real.log_pos (by linarith)
-    have hD : 0 < (L : ℝ) ^ (d - 1) * Real.log L := mul_pos hP hlogL
+    have hD : 0 < (L : ℝ) ^ (d - 1) * Real.log L := mul_pos (by positivity) hlogL
     set F : ℝ → ℝ≥0∞ := (Ici δ').indicator fun r ↦ ENNReal.ofReal (harmonicProfile d L r * r)
       with hF
     have hFm : Measurable F := (hcont L).indicator measurableSet_Ici
     have hle : ∫⁻ x in {x | δ ≤ geoDist x y},
         ENNReal.ofReal (harmonicProfile d L (geoDist x y) * geoDist x y) / roughMass d L
           ∂normSphereMeasure d ≤ sphereMass d F / roughMass d L := by
-      rw [← hgeo L y F hFm]
+      rw [← lintegral_comp_geoDist_div_roughMass hd L y hFm]
       refine (setLIntegral_mono' (measurableSet_le measurable_const
         (by unfold geoDist; fun_prop)) fun x hx ↦ ?_).trans (setLIntegral_le_lintegral _ _)
       have h : geoDist x y ∈ Ici δ' := (min_le_left _ _).trans hx
       rw [hF, indicator_of_mem h]
-    have hmassF : sphereMass d F ≤ ENNReal.ofReal (c * (Bf * (L : ℝ) ^ (d - 1))) := by
-      rw [sphereMass, ← hc, ENNReal.ofReal_mul hc0.le]
-      gcongr
-      have e : ∀ r, F r * ENNReal.ofReal (Real.sin r ^ (d - 1)) = (Ici δ').indicator
-          (fun r ↦ ENNReal.ofReal (harmonicProfile d L r * r) *
-            ENNReal.ofReal (Real.sin r ^ (d - 1))) r := fun r ↦ by
-        by_cases h : r ∈ Ici δ'
-        · simp only [hF, indicator_of_mem h]
-        · simp only [hF, indicator_of_notMem h, zero_mul]
-      simp only [e]
-      rw [setLIntegral_indicator measurableSet_Ici]
-      have hsub : Ici δ' ∩ Ioo 0 Real.pi ⊆ Ico δ' Real.pi := fun r hr ↦ ⟨hr.1, hr.2.2⟩
-      refine (lintegral_mono_set hsub).trans ?_
-      rw [setLIntegral_congr Ioo_ae_eq_Ico.symm,
-        lintegral_ofReal_roughInt hd L hδ'0.le (by linarith)]
-      exact ENNReal.ofReal_le_ofReal hL
+    have hmassF : sphereMass d F ≤ ENNReal.ofReal (c * (Bf * (L : ℝ) ^ (d - 1))) :=
+      sphereMass_indicator_le hd hδ'0.le (by linarith) hL
     refine hle.trans ((ENNReal.div_le_div_right hmassF _).trans_eq ?_)
     have e : ENNReal.ofReal (c * (Bf * (L : ℝ) ^ (d - 1))) =
         ENNReal.ofReal (c * Bf / Real.log L) *
@@ -732,6 +735,23 @@ theorem isSphereMollifier_harmonicProfile (hd : 1 ≤ d) :
     rw [e, ← ENNReal.mul_div_mul_right (ENNReal.ofReal (c * Bf / Real.log L))
       (roughMass d L / ENNReal.ofReal ((L : ℝ) ^ (d - 1) * Real.log L)) hD0
       ENNReal.ofReal_ne_top, ENNReal.div_mul_cancel hD0 ENNReal.ofReal_ne_top]
+
+/-- `C_L / 2` divided by `π_L^{1-1/d} log π_L`, written as a product of two convergent factors,
+tends to `C_d / K_{d,1}`. -/
+private lemma tendsto_half_roughMass_mul (hd : 1 ≤ d) :
+    Tendsto (fun L : ℕ ↦ (2⁻¹ : ℝ≥0∞) *
+      (roughMass d L / ENNReal.ofReal ((L : ℝ) ^ (d - 1) * Real.log L)) *
+      ENNReal.ofReal ((L : ℝ) ^ (d - 1) * Real.log L /
+        ((spherePolysDim d L : ℝ) ^ (1 - 1 / (d : ℝ)) * Real.log (spherePolysDim d L)))) atTop
+      (𝓝 (ENNReal.ofReal (2⁻¹ * (2 ^ (d + 2) * sphereArea (d - 1) *
+        Real.Gamma ((d : ℝ) / 2 + 1) ^ 2 / (Real.pi * sphereArea d * Real.Gamma (d + 1) ^ 2) *
+        ((2 / Real.Gamma (d + 1)) ^ (1 - 1 / (d : ℝ)) * d)⁻¹)))) := by
+  have h := ENNReal.Tendsto.mul (ENNReal.Tendsto.const_mul (a := 2⁻¹) (tendsto_roughMass hd)
+    (Or.inr (by simp))) (Or.inr ENNReal.ofReal_ne_top)
+    (ENNReal.tendsto_ofReal (tendsto_pow_mul_log_div hd))
+    (Or.inr (ENNReal.mul_ne_top (by simp) ENNReal.ofReal_ne_top))
+  rwa [ENNReal.ofReal_mul (by norm_num), ENNReal.ofReal_mul (roughLimit_pos d).le,
+    ENNReal.ofReal_inv_of_pos two_pos, ENNReal.ofReal_ofNat, ← mul_assoc]
 
 /-- **Theorem 2.3** with the total variation of the characteristic function, `d ≥ 1`. The total
 variation is defined with the normalized measure. -/
@@ -746,70 +766,26 @@ theorem tendsto_evariance_countIn_harmonicEnsemble_spherePerimeter (hd : 1 ≤ d
   have hχi : Integrable χ (normSphereMeasure d) := (integrable_const 1).indicator hA
   have hmol := isSphereMollifier_harmonicProfile hd
   have hI := tendsto_sphereInteraction_one hd hχi hmol
-  have hm := tendsto_roughMass hd
-  set ϱ : ℕ → ℝ → ℝ≥0∞ := fun L r ↦
-    ENNReal.ofReal (harmonicProfile d L r * r) / roughMass d L
-  set B : ℝ := 2 ^ (d + 2) * sphereArea (d - 1) * Real.Gamma ((d : ℝ) / 2 + 1) ^ 2 /
-    (Real.pi * sphereArea d * Real.Gamma (d + 1) ^ 2) with hB
-  set ν : ℝ := 2 / Real.Gamma (d + 1) with hν
   have : (0 : ℝ) < d := by exact_mod_cast hd
   have hG1 := Real.Gamma_pos_of_pos (show (0 : ℝ) < d + 1 by positivity)
-  have hν0 : 0 < ν := div_pos two_pos hG1
-  have hω : ∀ n : ℕ, 0 < sphereArea n := fun n ↦ by
-    have := Real.Gamma_pos_of_pos (show (0 : ℝ) < ((n : ℝ) + 1) / 2 by positivity)
-    unfold sphereArea
-    positivity
-  have hB0 : 0 < B := by
-    have := Real.Gamma_pos_of_pos (show (0 : ℝ) < d / 2 + 1 by positivity)
-    have := hω d
-    have := hω (d - 1)
-    positivity
-  have hBne : ENNReal.ofReal B ≠ 0 := (ENNReal.ofReal_pos.2 hB0).ne'
-  have hNL := tendsto_spherePolysDim_div hd
-  rw [← hν] at hNL
-  have hratio := tendsto_pow_mul_log_div hd
-  rw [← hν] at hratio
-  set κ₀ : ℝ := 2⁻¹ * (B * (ν ^ (1 - 1 / (d : ℝ)) * d)⁻¹) with hκ₀
+  set κ₀ : ℝ := 2⁻¹ * (2 ^ (d + 2) * sphereArea (d - 1) * Real.Gamma ((d : ℝ) / 2 + 1) ^ 2 /
+    (Real.pi * sphereArea d * Real.Gamma (d + 1) ^ 2) *
+      ((2 / Real.Gamma (d + 1)) ^ (1 - 1 / (d : ℝ)) * d)⁻¹) with hκ₀
   have hκ₀0 : 0 < κ₀ := by
-    have := Real.rpow_pos_of_pos hν0 (1 - 1 / (d : ℝ))
+    have := roughLimit_pos d
+    have := Real.rpow_pos_of_pos (div_pos two_pos hG1) (1 - 1 / (d : ℝ))
     positivity
-  have hA1 : Tendsto (fun L : ℕ ↦ (2⁻¹ : ℝ≥0∞) *
-      (roughMass d L / ENNReal.ofReal ((L : ℝ) ^ (d - 1) * Real.log L)) *
-      ENNReal.ofReal ((L : ℝ) ^ (d - 1) * Real.log L /
-        ((spherePolysDim d L : ℝ) ^ (1 - 1 / (d : ℝ)) * Real.log (spherePolysDim d L)))) atTop
-      (𝓝 (ENNReal.ofReal κ₀)) := by
-    have h := ENNReal.Tendsto.mul (ENNReal.Tendsto.const_mul (a := 2⁻¹) hm
-      (Or.inr (by simp))) (Or.inr ENNReal.ofReal_ne_top) (ENNReal.tendsto_ofReal hratio)
-      (Or.inr (ENNReal.mul_ne_top (by simp) ENNReal.ofReal_ne_top))
-    have e : (2⁻¹ : ℝ≥0∞) * ENNReal.ofReal B *
-        ENNReal.ofReal (ν ^ (1 - 1 / (d : ℝ)) * d)⁻¹ = ENNReal.ofReal κ₀ := by
-      rw [hκ₀, ENNReal.ofReal_mul (by norm_num), ENNReal.ofReal_mul hB0.le,
-        ENNReal.ofReal_inv_of_pos two_pos, ENNReal.ofReal_ofNat, mul_assoc]
-    rwa [e] at h
-  have hfin := ENNReal.Tendsto.mul hA1 (Or.inl (ENNReal.ofReal_pos.2 hκ₀0).ne') hI
-    (Or.inr ENNReal.ofReal_ne_top)
+  have hfin := ENNReal.Tendsto.mul (tendsto_half_roughMass_mul hd)
+    (Or.inl (ENNReal.ofReal_pos.2 hκ₀0).ne') hI (Or.inr ENNReal.ofReal_ne_top)
   have hconst : ENNReal.ofReal κ₀ * (ENNReal.ofReal (bbmConst d 1) * sphereTotalVar χ) =
       ENNReal.ofReal (2 ^ (d + 1 / (d : ℝ)) * Real.Gamma ((d : ℝ) / 2 + 1) ^ 2 /
           (d * Real.pi ^ 2 * Real.Gamma (d + 1) ^ (1 + 1 / (d : ℝ)))) * spherePerimeter A := by
-    rw [← mul_assoc, ← ENNReal.ofReal_mul hκ₀0.le, hκ₀, hB, hν, roughConst_eq hd]
+    rw [← mul_assoc, ← ENNReal.ofReal_mul hκ₀0.le, hκ₀, roughConst_eq hd]
     rfl
   rw [hconst] at hfin
   refine hfin.congr' ?_
-  have hBm : ∀ᶠ L : ℕ in atTop, roughMass d L ≠ 0 ∧ roughMass d L ≠ ⊤ := by
-    filter_upwards [hm.eventually_ne hBne] with L hL
-    refine ⟨fun h ↦ hL (by rw [h, ENNReal.zero_div]), ?_⟩
-    rw [roughMass_eq hd]
-    exact ENNReal.ofReal_ne_top
-  have hbig : ∀ᶠ L : ℕ in atTop, 2 ≤ (spherePolysDim d L : ℝ) := by
-    have h := hNL.pos_mul_atTop hν0 ((tendsto_pow_atTop (show d ≠ 0 by omega)).comp
-      (tendsto_natCast_atTop_atTop (R := ℝ)))
-    have h' : Tendsto (fun L : ℕ ↦ (spherePolysDim d L : ℝ)) atTop atTop := by
-      refine h.congr' ?_
-      filter_upwards [eventually_gt_atTop 0] with L hL
-      have hL0 : (0 : ℝ) < L := by exact_mod_cast hL
-      exact div_mul_cancel₀ _ (pow_pos hL0 d).ne'
-    exact h'.eventually_ge_atTop 2
-  filter_upwards [hBm, eventually_ge_atTop 2, hbig] with L hmL hL hN2
+  filter_upwards [eventually_roughMass_ne hd, eventually_ge_atTop 2,
+    (tendsto_spherePolysDim_atTop hd).eventually_ge_atTop 2] with L hmL hL hN2
   have hL' : (2 : ℝ) ≤ L := by exact_mod_cast hL
   have : (0 : ℝ) < L := by linarith
   have hlogL : 0 < Real.log L := Real.log_pos (by linarith)
@@ -847,10 +823,7 @@ theorem tendsto_evariance_countIn_harmonicEnsemble (hd : 2 ≤ d) {A : Set (Sph 
           (d * Real.pi ^ 2 * sphereArea d * Real.Gamma (d + 1) ^ (1 + 1 / (d : ℝ)))) *
         μHE[d - 1] (TauCeti.essentialBoundary (normSphereMeasure d) A))) := by
   have h := tendsto_evariance_countIn_harmonicEnsemble_spherePerimeter (show 1 ≤ d by omega) hA
-  have hω : 0 < sphereArea d := by
-    have := Real.Gamma_pos_of_pos (show (0 : ℝ) < ((d : ℝ) + 1) / 2 by positivity)
-    unfold sphereArea
-    positivity
+  have hω := sphereArea_pos' d
   have hG := Real.Gamma_pos_of_pos (show (0 : ℝ) < d + 1 by positivity)
   rw [spherePerimeter_eq_euclideanHausdorffMeasure hd hA, ← mul_assoc,
     ← ENNReal.ofReal_mul (by positivity)] at h

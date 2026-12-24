@@ -7,3 +7,9 @@
   Total: `c_d2^{d-1}·c·4 log L·L^{d-1}`, and `2^{d+1}·2Γ(d/2+1)²/(πΓ(d+1)²)=2^{d+2}Γ²/(πΓ²)`. ✓. The paper has `4` instead of `2^{d+2}`.
 * Mollifiers: (i) `lintegral_comp_geoDist`, mass 1 (eventually `0<C_L<∞`). (ii) on `[δ,π]`: `k_L≤CL^{2d}/(Lδ)²`… is not enough; use (17) on `[δ,π-1/L]`: `k_Lr sin^{d-1}r≤C_δL^{d-1}(1+1/(L sin r))`, integral `O(L^{d-1})`, and the end interval as above. Divided by `C_L~L^{d-1}log L`: 0.
 * Theorems: `Var(n_A)=½C_L𝓘_1(ϱ_L,χ_A)`, Theorem 2.4: `→`. `L^{d-1}log L/(N^{1-1/d}log N)→(1/d)(Γ(d+1)/2)^{1-1/d}` from `N/L^d→2/Γ(d+1)`. Constant: `(1/d)(Γ(d+1)/2)^{1-1/d}·½B_dK_{d,1}`, `K_{d,1}=ω_d/(πω_{d-1})`. Second form: M08.
+
+## Implementation notes
+* `∫ r/sin²(r/2)` has the explicit antiderivative `roughPrim r = -2r cot(r/2) + 4 log sin(r/2)`, and the cosine term is integrated by parts against the whole weight: the splitting `4/r + bounded` is not used.
+* The error of (17) on the middle interval is `abs_integral_roughInt_middle_sub_le`.
+* Mollifiers, (ii): the pointwise bound on `[δ, π-1/L]` is `roughInt_le_of_le`, and the passage to the sphere is `sphereMass_indicator_le`.
+* Theorem 2.3: the factor that multiplies the interaction is `tendsto_half_roughMass_mul`; `K_{d,1}` comes from `bbmConst_one`.

@@ -14,20 +14,19 @@ import AnalysisToolkit.Sphere.Euclidean.Dimension
 /-!
 # Smooth linear statistics of the harmonic ensemble
 
-Theorem 2.2 of the paper.
+Theorem 2.2 of the paper: the limit (10) of the variance of `∑ f(x_i)` divided by `N^{1-1/d}`, the
+equivalence of the limit seminorm with `[f]_{1/2}`, the bound of the variance that is uniform in
+`N`, the error of the Monte Carlo method and the central limit theorem.
 
-## Implementation notes
+One bound, `|K_L|² sin^{d+1}(θ/2) cos^{d-1}(θ/2) ≤ B L^{d-1}`, holds everywhere, also near the
+diagonal and near the antipodes (`exists_normSq_mul_weight_le`). So (10) needs no decomposition of
+`𝕊^d × 𝕊^d`: the asymptotic formula (17) is used pointwise, with dominated convergence for the
+error term and the Riemann–Lebesgue lemma for the cosine. If `f ∉ H^{1/2}`, the quotient
+`|f(x)-f(y)|² / (sin^{d+1} cos^{d-1})` is truncated at height `n`. See items 1.5 and 2.8 of
+`NOTEBOOK.md`.
 
-SIMPLIFICATION: one bound, `|K_L|² sin^{d+1}(θ/2) cos^{d-1}(θ/2) ≤ B L^{d-1}`, holds everywhere
-(also near the diagonal, see `exists_normSq_mul_weight_le`). With it, the proof of (10) does not
-split `𝕊^d × 𝕊^d` into the region near the diagonal, the antipodal region and the rest: the
-asymptotic formula (17) is used pointwise, with dominated convergence for the error term and the
-Riemann–Lebesgue lemma for the cosine. If `f ∉ H^{1/2}`, the quotient
-`|f(x)-f(y)|² / (sin^{d+1} cos^{d-1})` is truncated at height `n`, so no cut-off of the region is
-needed.
-
-NOTEBOOK: in (23) the paper dominates by `k_{d+2}²`, which is not integrable for every
-`f ∈ H^{1/2}`; the domination above by `|f(x)-f(y)|²` times the kernel of the seminorm replaces it.
+The central limit theorem comes from `tendsto_integral_exp_linStat` (`CentralLimit.lean`), see item
+2.9 of `NOTEBOOK.md`.
 -/
 
 @[expose] public noncomputable section
@@ -112,6 +111,95 @@ private theorem ae_geoDist_mem_Ioo (hd : 1 ≤ d) :
   filter_upwards [h 0, h Real.pi] with p h0 h1
   exact ⟨lt_of_le_of_ne (geoDist_nonneg _ _) h0.symm, lt_of_le_of_ne (geoDist_le_pi _ _) h1⟩
 
+/-- The pointwise bound within distance `1/L` of the diagonal. -/
+private lemma normSq_mul_weight_le_of_lt (hd : 1 ≤ d) {C : ℝ} (hC : 0 ≤ C) {L : ℕ} (hL : 0 < L)
+    {x y : Sph d}
+    (hK : ‖harmonicKernel d L x y‖ ≤ C * (L : ℝ) ^ d / (1 + L * geoDist x y))
+    (h : geoDist x y < 1 / L) :
+    ‖harmonicKernel d L x y‖ ^ 2 * weight d x y ≤ C ^ 2 * (L : ℝ) ^ (d - 1) := by
+  have : (0 : ℝ) < L := by exact_mod_cast hL
+  have hθ0 := geoDist_nonneg x y
+  have hKn : ‖harmonicKernel d L x y‖ ≤ C * (L : ℝ) ^ d :=
+    hK.trans (div_le_self (by positivity) (le_add_of_nonneg_right (by positivity)))
+  have hw : weight d x y ≤ (1 / L) ^ (d + 1) :=
+    (weight_le_pow x y).trans (pow_le_pow_left₀ hθ0 h.le _)
+  have hpow : (L : ℝ) ^ d = L ^ (d - 1) * L := by rw [← pow_succ, Nat.sub_add_cancel hd]
+  calc ‖harmonicKernel d L x y‖ ^ 2 * weight d x y
+      ≤ (C * (L : ℝ) ^ d) ^ 2 * (1 / L) ^ (d + 1) :=
+        mul_le_mul (pow_le_pow_left₀ (norm_nonneg _) hKn 2) hw (weight_nonneg x y) (sq_nonneg _)
+    _ = C ^ 2 * (L : ℝ) ^ (d - 1) := by
+        rw [show d + 1 = (d - 1) + 2 by omega, hpow, one_div, inv_pow, pow_add]
+        field_simp
+
+/-- The pointwise bound within distance `1/L` of the antipode. -/
+private lemma normSq_mul_weight_le_of_pi_sub_lt (hd : 1 ≤ d) {C : ℝ} (hC : 0 ≤ C) {L : ℕ}
+    (hL : 2 ≤ L) {x y : Sph d}
+    (hK : ‖harmonicKernel d L x y‖ ≤ C * (L : ℝ) ^ d / (1 + L * geoDist x y))
+    (h : Real.pi - 1 / L < geoDist x y) :
+    ‖harmonicKernel d L x y‖ ^ 2 * weight d x y ≤ C ^ 2 * (L : ℝ) ^ (d - 1) := by
+  have hL2 : (2 : ℝ) ≤ L := by exact_mod_cast hL
+  have : (0 : ℝ) < L := by linarith
+  have := geoDist_nonneg x y
+  have hθπ := geoDist_le_pi x y
+  have hhalf : 1 / (L : ℝ) ≤ 1 / 2 := one_div_le_one_div_of_le two_pos hL2
+  have hθ1 : 1 ≤ geoDist x y := by linarith [Real.pi_gt_three]
+  have hpow : (L : ℝ) ^ d = L ^ (d - 1) * L := by rw [← pow_succ, Nat.sub_add_cancel hd]
+  have hKn : ‖harmonicKernel d L x y‖ ≤ C * (L : ℝ) ^ (d - 1) := by
+    refine hK.trans ?_
+    rw [div_le_iff₀ (by positivity), hpow]
+    have : (L : ℝ) ≤ 1 + L * geoDist x y := by nlinarith
+    rw [← mul_assoc]
+    exact mul_le_mul_of_nonneg_left this (by positivity)
+  have hw : weight d x y ≤ (1 / L) ^ (d - 1) :=
+    (weight_le_pow_pi_sub x y).trans (pow_le_pow_left₀ (by linarith) (by linarith) _)
+  calc ‖harmonicKernel d L x y‖ ^ 2 * weight d x y
+      ≤ (C * (L : ℝ) ^ (d - 1)) ^ 2 * (1 / L) ^ (d - 1) :=
+        mul_le_mul (pow_le_pow_left₀ (norm_nonneg _) hKn 2) hw (weight_nonneg x y) (sq_nonneg _)
+    _ = C ^ 2 * (L : ℝ) ^ (d - 1) := by
+        rw [one_div, inv_pow]
+        field_simp
+
+/-- The pointwise bound away from the diagonal and the antipode, from the formula (17). -/
+private lemma normSq_mul_weight_le_of_mem_Icc {C c k K φ : ℝ} (hC : 0 ≤ C) (hk : |k| ≤ K) {L : ℕ}
+    (hL : 2 ≤ L) {x y : Sph d} (h1 : 1 / (L : ℝ) ≤ geoDist x y)
+    (h2 : geoDist x y ≤ Real.pi - 1 / L)
+    (h : |‖harmonicKernel d L x y‖ ^ 2 * weight d x y / (L : ℝ) ^ (d - 1) -
+      c * k * (1 + Real.cos ((2 * L + d) * geoDist x y - φ))| ≤
+        C / (L * Real.sin (geoDist x y))) :
+    ‖harmonicKernel d L x y‖ ^ 2 * weight d x y ≤
+      (|c| * K * 2 + C * Real.pi / 2) * (L : ℝ) ^ (d - 1) := by
+  have hL0 : (0 : ℝ) < L := by exact_mod_cast (show 0 < L by omega)
+  have hL1 : (0 : ℝ) ≤ 1 / L := by positivity
+  set θ := geoDist x y
+  have hsin : 2 / Real.pi / L ≤ Real.sin θ := by
+    have key (t : ℝ) (ht : 1 / (L : ℝ) ≤ t) (ht2 : t ≤ Real.pi / 2) :
+        2 / Real.pi / L ≤ Real.sin t := by
+      refine le_trans ?_ (Real.mul_le_sin (le_trans hL1 ht) ht2)
+      rw [div_eq_mul_one_div]
+      exact mul_le_mul_of_nonneg_left ht (by positivity)
+    rcases le_total θ (Real.pi / 2) with h | h
+    · exact key θ h1 h
+    · rw [← Real.sin_pi_sub]
+      exact key _ (by linarith) (by linarith)
+  have hsin0 : 0 < Real.sin θ := lt_of_lt_of_le (by positivity) hsin
+  have herr : C / (L * Real.sin θ) ≤ C * Real.pi / 2 := by
+    have : 2 / Real.pi ≤ L * Real.sin θ := by
+      rw [div_le_iff₀ hL0] at hsin
+      linarith
+    refine (div_le_div_of_nonneg_left hC (by positivity) this).trans_eq ?_
+    field_simp
+  have hmain : c * k * (1 + Real.cos ((2 * L + d) * θ - φ)) ≤ |c| * K * 2 := by
+    refine (le_abs_self _).trans ?_
+    rw [abs_mul, abs_mul]
+    have h2 : |1 + Real.cos ((2 * L + d) * θ - φ)| ≤ 2 := by
+      rw [abs_le]
+      constructor <;> linarith [Real.neg_one_le_cos ((2 * L + d) * θ - φ),
+        Real.cos_le_one ((2 * L + d) * θ - φ)]
+    have : 0 ≤ K := (abs_nonneg k).trans hk
+    gcongr
+  rw [← div_le_iff₀ (by positivity)]
+  linarith [(abs_le.1 h).2]
+
 /-- `|K_L|² sin^{d+1}(θ/2) cos^{d-1}(θ/2) ≤ B L^{d-1}`, everywhere and for every `L`. -/
 private theorem exists_normSq_mul_weight_le (hd : 1 ≤ d) :
     ∃ B : ℝ, 0 < B ∧ ∀ (L : ℕ) (x y : Sph d),
@@ -131,7 +219,6 @@ private theorem exists_normSq_mul_weight_le (hd : 1 ≤ d) :
   set B : ℝ := M0 ^ 2 + M1 ^ 2 + C ^ 2 + (|c| * |Kκ| * 2 + C' * Real.pi / 2) + 1 with hB
   have hrest : 0 ≤ |c| * |Kκ| * 2 + C' * Real.pi / 2 := by positivity
   refine ⟨B, by positivity, fun L x y ↦ ?_⟩
-  have hw0 := weight_nonneg x y
   have hsm (M : ℝ) (h : ‖harmonicKernel d L x y‖ ≤ M) :
       ‖harmonicKernel d L x y‖ ^ 2 * weight d x y ≤ M ^ 2 :=
     (mul_le_of_le_one_right (sq_nonneg _) (weight_le_one x y)).trans
@@ -142,85 +229,64 @@ private theorem exists_normSq_mul_weight_le (hd : 1 ≤ d) :
     interval_cases L
     · exact (hsm _ (h0 x y)).trans (by nlinarith [sq_nonneg M1, sq_nonneg C])
     · exact (hsm _ (h1 x y)).trans (by nlinarith [sq_nonneg M0, sq_nonneg C])
-  have e : (max L 1 : ℕ) = L := by omega
-  rw [e]
-  have hL0 : (0 : ℝ) < L := by exact_mod_cast (show 0 < L by omega)
-  have hL2 : (2 : ℝ) ≤ L := by exact_mod_cast hL
-  have hθ0 := geoDist_nonneg x y
-  have hθπ := geoDist_le_pi x y
-  set θ := geoDist x y with hθ
-  have hKb := hK L (by omega) x y
-  rw [← hθ] at hKb
+  rw [show (max L 1 : ℕ) = L by omega]
   have hP : (0 : ℝ) ≤ (L : ℝ) ^ (d - 1) := by positivity
   have hCB : C ^ 2 ≤ B := by nlinarith [sq_nonneg M0, sq_nonneg M1]
-  have hpow : (L : ℝ) ^ d = L ^ (d - 1) * L := by
-    rw [← pow_succ, Nat.sub_add_cancel hd]
-  have hL1 : (0 : ℝ) ≤ 1 / L := by positivity
-  rcases lt_or_ge θ (1 / L) with hnear | hnear
-  · have hKn : ‖harmonicKernel d L x y‖ ≤ C * (L : ℝ) ^ d :=
-      hKb.trans (div_le_self (by positivity) (le_add_of_nonneg_right (by positivity)))
-    have hw : weight d x y ≤ (1 / L) ^ (d + 1) :=
-      (weight_le_pow x y).trans (pow_le_pow_left₀ hθ0 hnear.le _)
-    calc ‖harmonicKernel d L x y‖ ^ 2 * weight d x y
-        ≤ (C * (L : ℝ) ^ d) ^ 2 * (1 / L) ^ (d + 1) :=
-          mul_le_mul (pow_le_pow_left₀ (norm_nonneg _) hKn 2) hw hw0 (sq_nonneg _)
-      _ = C ^ 2 * (L : ℝ) ^ (d - 1) := by
-          rw [show d + 1 = (d - 1) + 2 by omega, hpow, one_div, inv_pow, pow_add]
-          field_simp
-      _ ≤ _ := mul_le_mul_of_nonneg_right hCB hP
-  rcases lt_or_ge (Real.pi - 1 / L) θ with hanti | hanti
-  · have hhalf : 1 / (L : ℝ) ≤ 1 / 2 := one_div_le_one_div_of_le two_pos hL2
-    have hθ1 : 1 ≤ θ := by linarith [Real.pi_gt_three]
-    have hKn : ‖harmonicKernel d L x y‖ ≤ C * (L : ℝ) ^ (d - 1) := by
-      refine hKb.trans ?_
-      rw [div_le_iff₀ (by positivity), hpow]
-      have : (L : ℝ) ≤ 1 + L * θ := by nlinarith
-      rw [← mul_assoc]
-      exact mul_le_mul_of_nonneg_left this (by positivity)
-    have hw : weight d x y ≤ (1 / L) ^ (d - 1) :=
-      (weight_le_pow_pi_sub x y).trans (pow_le_pow_left₀ (by rw [← hθ]; linarith)
-        (by rw [← hθ]; linarith) _)
-    calc ‖harmonicKernel d L x y‖ ^ 2 * weight d x y
-        ≤ (C * (L : ℝ) ^ (d - 1)) ^ 2 * (1 / L) ^ (d - 1) :=
-          mul_le_mul (pow_le_pow_left₀ (norm_nonneg _) hKn 2) hw hw0 (sq_nonneg _)
-      _ = C ^ 2 * (L : ℝ) ^ (d - 1) := by
-          rw [one_div, inv_pow]
-          field_simp
-      _ ≤ _ := mul_le_mul_of_nonneg_right hCB hP
-  have h := h17 L hL x y hnear hanti
-  rw [← hθ] at h
-  have hsin : 2 / Real.pi / L ≤ Real.sin θ := by
-    have key (t : ℝ) (ht : 1 / (L : ℝ) ≤ t) (ht2 : t ≤ Real.pi / 2) :
-        2 / Real.pi / L ≤ Real.sin t := by
-      refine le_trans ?_ (Real.mul_le_sin (le_trans hL1 ht) ht2)
-      rw [div_eq_mul_one_div]
-      exact mul_le_mul_of_nonneg_left ht (by positivity)
-    rcases le_total θ (Real.pi / 2) with h2 | h2
-    · exact key θ hnear h2
-    · rw [← Real.sin_pi_sub]
-      exact key _ (by linarith) (by linarith)
-  have hsin0 : 0 < Real.sin θ := lt_of_lt_of_le (by positivity) hsin
-  have herr : C' / (L * Real.sin θ) ≤ C' * Real.pi / 2 := by
-    have : 2 / Real.pi ≤ L * Real.sin θ := by
-      rw [div_le_iff₀ hL0] at hsin
-      linarith
-    refine (div_le_div_of_nonneg_left hC'.le (by positivity) this).trans_eq ?_
-    field_simp
-  have hmain : c * κ L * (1 + Real.cos ((2 * L + d) * θ - φ L)) ≤ |c| * |Kκ| * 2 := by
-    refine (le_abs_self _).trans ?_
-    rw [abs_mul, abs_mul]
-    have h1 : |κ L| ≤ |Kκ| := (hKκ ⟨L, rfl⟩).trans (le_abs_self _)
-    have h2 : |1 + Real.cos ((2 * L + d) * θ - φ L)| ≤ 2 := by
-      rw [abs_le]
-      constructor <;> linarith [Real.neg_one_le_cos ((2 * L + d) * θ - φ L),
-        Real.cos_le_one ((2 * L + d) * θ - φ L)]
-    gcongr
-  have hH : ‖harmonicKernel d L x y‖ ^ 2 * weight d x y / (L : ℝ) ^ (d - 1) ≤ B := by
-    have h' := (abs_le.1 h).2
-    unfold weight
-    rw [← hθ]
-    linarith [sq_nonneg M0, sq_nonneg M1, sq_nonneg C]
-  rwa [div_le_iff₀ (by positivity)] at hH
+  have hKb := hK L (by omega) x y
+  rcases lt_or_ge (geoDist x y) (1 / L) with hnear | hnear
+  · exact (normSq_mul_weight_le_of_lt hd hC.le (by omega) hKb hnear).trans
+      (mul_le_mul_of_nonneg_right hCB hP)
+  rcases lt_or_ge (Real.pi - 1 / L) (geoDist x y) with hanti | hanti
+  · exact (normSq_mul_weight_le_of_pi_sub_lt hd hC.le hL hKb hanti).trans
+      (mul_le_mul_of_nonneg_right hCB hP)
+  have hk : |κ L| ≤ |Kκ| := (hKκ ⟨L, rfl⟩).trans (le_abs_self _)
+  refine (normSq_mul_weight_le_of_mem_Icc hC'.le hk hL hnear hanti
+    (h17 L hL x y hnear hanti)).trans (mul_le_mul_of_nonneg_right ?_ hP)
+  linarith [sq_nonneg M0, sq_nonneg M1, sq_nonneg C]
+
+/-- The formula (17) on `𝕊^d × 𝕊^d`: the error is uniformly bounded and tends to zero almost
+everywhere. -/
+private lemma exists_tendsto_normSq_sub_cos (hd : 1 ≤ d) :
+    ∃ (κ φ : ℕ → ℝ) (M : ℝ), Tendsto κ atTop (𝓝 1) ∧
+      (∀ᶠ L : ℕ in atTop, ∀ p : Sph d × Sph d,
+        ‖‖harmonicKernel d L p.1 p.2‖ ^ 2 * weight d p.1 p.2 / (L : ℝ) ^ (d - 1) -
+          jacobiConst d * κ L * (1 + Real.cos ((2 * L + d) * geoDist p.1 p.2 - φ L))‖ ≤ M) ∧
+      ∀ᵐ p ∂(normSphereMeasure d).prod (normSphereMeasure d), Tendsto (fun L : ℕ ↦
+        ‖harmonicKernel d L p.1 p.2‖ ^ 2 * weight d p.1 p.2 / (L : ℝ) ^ (d - 1) -
+          jacobiConst d * κ L * (1 + Real.cos ((2 * L + d) * geoDist p.1 p.2 - φ L)))
+        atTop (𝓝 0) := by
+  obtain ⟨B, -, hbound⟩ := exists_normSq_mul_weight_le hd
+  obtain ⟨C', κ, φ, -, hκ, h17⟩ := exists_abs_norm_harmonicKernel_sq_sub_le hd
+  obtain ⟨Kκ, hKκ⟩ := hκ.abs.bddAbove_range
+  set c := jacobiConst d
+  refine ⟨κ, φ, B + |c| * |Kκ| * 2, hκ, ?_, ?_⟩
+  · filter_upwards [eventually_ge_atTop 1] with L hL p
+    have h1 : ‖‖harmonicKernel d L p.1 p.2‖ ^ 2 * weight d p.1 p.2 / (L : ℝ) ^ (d - 1)‖ ≤ B := by
+      have h := hbound L p.1 p.2
+      rw [show (max L 1 : ℕ) = L by omega, ← div_le_iff₀ (by positivity)] at h
+      rw [Real.norm_of_nonneg (div_nonneg (mul_nonneg (sq_nonneg _) (weight_nonneg _ _))
+        (by positivity))]
+      exact h
+    have h2 : ‖c * κ L * (1 + Real.cos ((2 * L + d) * geoDist p.1 p.2 - φ L))‖ ≤
+        |c| * |Kκ| * 2 := by
+      rw [norm_mul, norm_mul, Real.norm_eq_abs, Real.norm_eq_abs]
+      have h3 : |κ L| ≤ |Kκ| := (hKκ ⟨L, rfl⟩).trans (le_abs_self _)
+      have h4 : ‖1 + Real.cos ((2 * L + d) * geoDist p.1 p.2 - φ L)‖ ≤ 2 := by
+        refine (norm_add_le _ _).trans ?_
+        rw [norm_one, Real.norm_eq_abs]
+        linarith [Real.abs_cos_le_one ((2 * L + d) * geoDist p.1 p.2 - φ L)]
+      gcongr
+    exact (norm_sub_le _ _).trans (add_le_add h1 h2)
+  · filter_upwards [ae_geoDist_mem_Ioo hd] with p hp
+    refine squeeze_zero_norm' (a := fun L : ℕ ↦ C' / Real.sin (geoDist p.1 p.2) / L) ?_
+      (tendsto_natCast_atTop_atTop.const_div_atTop _)
+    have hlim : Tendsto (fun L : ℕ ↦ 1 / (L : ℝ)) atTop (𝓝 0) :=
+      tendsto_natCast_atTop_atTop.const_div_atTop _
+    filter_upwards [eventually_ge_atTop 2, hlim.eventually_le_const hp.1,
+      hlim.eventually_le_const (sub_pos.2 hp.2)] with L hL h1 h2
+    have h := h17 L hL p.1 p.2 h1 (by linarith)
+    rw [Real.norm_eq_abs, div_div, mul_comm (Real.sin _)]
+    exact h
 
 /-- The weak limit of `|K_L|² sin^{d+1}(θ/2) cos^{d-1}(θ/2) / L^{d-1}` against `L¹` functions. -/
 private theorem tendsto_integral_mul_normSq (hd : 1 ≤ d) {G : Sph d × Sph d → ℝ}
@@ -233,9 +299,7 @@ private theorem tendsto_integral_mul_normSq (hd : 1 ≤ d) {G : Sph d × Sph d �
   set θ : Sph d × Sph d → ℝ := fun p ↦ geoDist p.1 p.2
   set H : ℕ → Sph d × Sph d → ℝ := fun L p ↦
     ‖harmonicKernel d L p.1 p.2‖ ^ 2 * weight d p.1 p.2 / (L : ℝ) ^ (d - 1) with hH
-  obtain ⟨B, -, hbound⟩ := exists_normSq_mul_weight_le hd
-  obtain ⟨C', κ, φ, -, hκ, h17⟩ := exists_abs_norm_harmonicKernel_sq_sub_le hd
-  obtain ⟨Kκ, hKκ⟩ := hκ.abs.bddAbove_range
+  obtain ⟨κ, φ, M, hκ, hEb, hElim⟩ := exists_tendsto_normSq_sub_cos hd
   set C : ℕ → Sph d × Sph d → ℝ := fun L p ↦ Real.cos ((2 * L + d) * θ p - φ L) with hCdef
   set E : ℕ → Sph d × Sph d → ℝ := fun L p ↦ H L p - c * κ L * (1 + C L p) with hE
   have hθm : Measurable θ := measurable_geoDist_prod
@@ -249,34 +313,6 @@ private theorem tendsto_integral_mul_normSq (hd : 1 ≤ d) {G : Sph d × Sph d �
   have hC1 (L : ℕ) (p) : ‖C L p‖ ≤ 1 := by
     rw [Real.norm_eq_abs]
     exact Real.abs_cos_le_one _
-  have hEb : ∀ᶠ L : ℕ in atTop, ∀ p, ‖E L p‖ ≤ B + |c| * |Kκ| * 2 := by
-    filter_upwards [eventually_ge_atTop 1] with L hL p
-    have h1 : ‖H L p‖ ≤ B := by
-      have h := hbound L p.1 p.2
-      rw [show (max L 1 : ℕ) = L by omega, ← div_le_iff₀ (by positivity)] at h
-      rw [Real.norm_of_nonneg (div_nonneg (mul_nonneg (sq_nonneg _) (weight_nonneg _ _))
-        (by positivity))]
-      exact h
-    have h2 : ‖c * κ L * (1 + C L p)‖ ≤ |c| * |Kκ| * 2 := by
-      rw [norm_mul, norm_mul, Real.norm_eq_abs, Real.norm_eq_abs]
-      have h3 : |κ L| ≤ |Kκ| := (hKκ ⟨L, rfl⟩).trans (le_abs_self _)
-      have h4 : ‖1 + C L p‖ ≤ 2 := by
-        refine (norm_add_le _ _).trans ?_
-        rw [norm_one]
-        linarith [hC1 L p]
-      gcongr
-    exact (norm_sub_le _ _).trans (add_le_add h1 h2)
-  have hElim : ∀ᵐ p ∂ν, Tendsto (fun L ↦ E L p) atTop (𝓝 0) := by
-    filter_upwards [ae_geoDist_mem_Ioo hd] with p hp
-    refine squeeze_zero_norm' (a := fun L : ℕ ↦ C' / Real.sin (θ p) / L) ?_
-      (tendsto_natCast_atTop_atTop.const_div_atTop _)
-    have hlim : Tendsto (fun L : ℕ ↦ 1 / (L : ℝ)) atTop (𝓝 0) :=
-      tendsto_natCast_atTop_atTop.const_div_atTop _
-    filter_upwards [eventually_ge_atTop 2, hlim.eventually_le_const hp.1,
-      hlim.eventually_le_const (sub_pos.2 hp.2)] with L hL h1 h2
-    have h := h17 L hL p.1 p.2 h1 (by change θ p ≤ _; linarith)
-    rw [Real.norm_eq_abs, div_div, mul_comm (Real.sin _)]
-    exact h
   have hGm := hG.aestronglyMeasurable
   have hT1 : Tendsto (fun L ↦ c * κ L * ∫ p, G p ∂ν) atTop (𝓝 (c * 1 * ∫ p, G p ∂ν)) :=
     (hκ.const_mul c).mul_const _
@@ -288,7 +324,7 @@ private theorem tendsto_integral_mul_normSq (hd : 1 ≤ d) {G : Sph d × Sph d �
   have hT3 : Tendsto (fun L ↦ ∫ p, G p * E L p ∂ν) atTop (𝓝 0) := by
     have h := tendsto_integral_filter_of_dominated_convergence (μ := ν) (l := atTop)
       (F := fun L p ↦ G p * E L p) (f := fun _ ↦ (0 : ℝ))
-      (fun p ↦ ‖G p‖ * (B + |c| * |Kκ| * 2))
+      (fun p ↦ ‖G p‖ * M)
       (.of_forall fun L ↦ hGm.mul (hEm L).aestronglyMeasurable)
       (by
         filter_upwards [hEb] with L hL
@@ -329,12 +365,7 @@ private theorem tendsto_lintegral_mul_normSq (hd : 1 ≤ d) {F : Sph d × Sph d 
   set c := jacobiConst d with hc
   set H : ℕ → Sph d × Sph d → ℝ := fun L p ↦
     ‖harmonicKernel d L p.1 p.2‖ ^ 2 * weight d p.1 p.2 / (L : ℝ) ^ (d - 1)
-  have hc0 : 0 < c := by
-    have := Real.Gamma_pos_of_pos (show (0 : ℝ) < d / 2 + 1 by positivity)
-    have := Real.Gamma_pos_of_pos (show (0 : ℝ) < d + 1 by positivity)
-    rw [hc]
-    unfold jacobiConst
-    positivity
+  have hc0 : 0 < c := jacobiConst_pos d
   have hH0 (L p) : 0 ≤ H L p :=
     div_nonneg (mul_nonneg (sq_nonneg _) (weight_nonneg _ _)) (by positivity)
   have hHm (L : ℕ) : Measurable (H L) :=
@@ -424,13 +455,12 @@ private theorem exists_le_spherePolysDim (hd : 1 ≤ d) :
     refine (mul_le_mul (min_le_right _ _) h1 (by positivity) (by positivity)).trans_eq ?_
     exact one_div_mul_cancel hm0.ne'
 
-private theorem natCast_pow_rpow_one_sub_inv (hd : 1 ≤ d) {t : ℝ} (ht : 0 ≤ t) :
-    (t ^ d) ^ (1 - 1 / (d : ℝ)) = t ^ (d - 1) := by
-  have hd0 : (d : ℝ) ≠ 0 := by
-    have : 0 < d := hd
-    positivity
-  rw [← Real.rpow_natCast, ← Real.rpow_mul ht, mul_sub, mul_one, mul_one_div, div_self hd0,
-    ← Nat.cast_one, ← Nat.cast_sub hd, Real.rpow_natCast]
+/-- `√(N^{1-1/d}) √(N^{1+1/d}) = N`. -/
+private lemma sqrt_rpow_mul_sqrt_rpow (d : ℕ) {N : ℝ} (hN : 0 < N) :
+    √(N ^ (1 - 1 / (d : ℝ))) * √(N ^ (1 + 1 / (d : ℝ))) = N := by
+  rw [← Real.sqrt_mul (Real.rpow_nonneg hN.le _), ← Real.rpow_add hN,
+    show 1 - 1 / (d : ℝ) + (1 + 1 / d) = (2 : ℕ) by push_cast; ring, Real.rpow_natCast,
+    Real.sqrt_sq hN.le]
 
 /-- The variance, written with the functions of this file. -/
 private theorem evariance_harmonicEnsemble_eq (hd : 1 ≤ d) (L : ℕ) {f : Sph d → ℝ}
@@ -516,25 +546,14 @@ theorem tendsto_evariance_harmonicEnsemble (hd : 1 ≤ d) {f : Sph d → ℝ} (h
       (ENNReal.ofReal_pos.2 (weight_pos hp.1 hp.2)).ne'
   have hmain := tendsto_lintegral_mul_normSq hd (measurable_quot hf) hqt
   -- the ratio of the normalizations
-  have hratio : Tendsto (fun L : ℕ ↦ (L : ℝ) ^ (d - 1) / (spherePolysDim d L : ℝ) ^ e) atTop
-      (𝓝 ((G / 2) ^ e)) := by
-    have h := ((tendsto_spherePolysDim_div hd).rpow_const (p := e)
-      (.inl (div_pos two_pos hG).ne')).inv₀ (Real.rpow_pos_of_pos (div_pos two_pos hG) _).ne'
-    rw [← Real.inv_rpow (div_pos two_pos hG).le, inv_div] at h
-    refine h.congr' ?_
-    filter_upwards [eventually_gt_atTop 0] with L hL
-    have hL0 : (0 : ℝ) < L := by exact_mod_cast hL
-    rw [Real.div_rpow (Nat.cast_nonneg _) (by positivity),
-      natCast_pow_rpow_one_sub_inv hd hL0.le, inv_div]
+  have hratio := tendsto_pow_div_spherePolysDim_rpow hd
+  rw [← he, ← hGdef] at hratio
   have h := ENNReal.Tendsto.mul (ENNReal.Tendsto.const_mul (a := 2⁻¹) hmain
       (.inr (by simp))) (.inr ENNReal.ofReal_ne_top) (ENNReal.tendsto_ofReal hratio)
     (.inl (ENNReal.ofReal_pos.2 (Real.rpow_pos_of_pos (div_pos hG two_pos) _)).ne')
   have hlim : 2⁻¹ * (ENNReal.ofReal (jacobiConst d) * ∫⁻ p, quot d f p ∂ν) *
       ENNReal.ofReal ((G / 2) ^ e) = harmonicSeminormSq d f := by
-    have := Real.Gamma_pos_of_pos (show (0 : ℝ) < d / 2 + 1 by positivity)
-    have hj : 0 ≤ jacobiConst d := by
-      unfold jacobiConst
-      positivity
+    have hj : 0 ≤ jacobiConst d := (jacobiConst_pos d).le
     have hconst : (2 : ℝ≥0∞)⁻¹ * ENNReal.ofReal (jacobiConst d) * ENNReal.ofReal ((G / 2) ^ e) =
         ENNReal.ofReal ((G / 2) ^ e * Real.Gamma ((d : ℝ) / 2 + 1) ^ 2 / (Real.pi * G ^ 2)) := by
       rw [show (2 : ℝ≥0∞)⁻¹ = ENNReal.ofReal 2⁻¹ by
@@ -600,7 +619,7 @@ theorem exists_evariance_harmonicEnsemble_le (hd : 1 ≤ d) :
     rw [div_le_iff₀ hP]
     exact hbound L p.1 p.2
   have h2 : P ≤ (spherePolysDim d L : ℝ) ^ e / c ^ e := by
-    rw [le_div_iff₀ hce, mul_comm, hPdef, ← natCast_pow_rpow_one_sub_inv hd hm0.le,
+    rw [le_div_iff₀ hce, mul_comm, hPdef, ← pow_rpow_one_sub_inv hd hm0.le,
       ← Real.mul_rpow hc.le (by positivity)]
     exact Real.rpow_le_rpow (by positivity) (hdim L) he0
   refine h1.trans ?_
@@ -676,15 +695,51 @@ theorem exists_lintegral_enorm_sub_le (hd : 1 ≤ d) :
   congr 2
   rw [← Real.sqrt_eq_rpow, Real.sqrt_mul hC.le]
   have key : N⁻¹ * √(N ^ e) = (√(N ^ (1 + 1 / (d : ℝ))))⁻¹ := by
-    have e1 : N ^ e = N ^ 2 / N ^ (1 + 1 / (d : ℝ)) := by
-      rw [← Real.rpow_natCast N 2, ← Real.rpow_sub hN, he]
-      congr 1
-      push_cast
-      ring
-    rw [e1, Real.sqrt_div (sq_nonneg _), Real.sqrt_sq hN.le]
-    field_simp
+    have h := sqrt_rpow_mul_sqrt_rpow d hN
+    refine eq_inv_of_mul_eq_one_left ?_
+    rw [mul_assoc, he, h, inv_mul_cancel₀ hN.ne']
   rw [div_eq_mul_inv, ← key]
   ring
+
+/-- The standardized linear statistics `(S - 𝔼 S) / √(N^{1-1/d})` of a bounded function converge in
+law to `N(0, |||f|||²_{1/2})`. -/
+private lemma tendsto_law_standardized (hd : 2 ≤ d) {f : Sph d → ℝ} (hf : Measurable f) {M : ℝ}
+    (hM : ∀ x, |f x| ≤ M) (hf2 : sphereGagliardoHalf f ≠ ∞) (t : ℝ) :
+    Tendsto (fun L : ℕ ↦ ∫ x, Complex.exp (t * Complex.I *
+        ((linStat f x - ∫ y, linStat f y ∂harmonicEnsemble d L) /
+          √((spherePolysDim d L : ℝ) ^ (1 - 1 / (d : ℝ))) : ℝ)) ∂harmonicEnsemble d L) atTop
+      (𝓝 (Complex.exp (-((harmonicSeminormSq d f).toReal * t ^ 2 / 2)))) := by
+  have hd1 : 1 ≤ d := by omega
+  have hfL : MemLp f 2 (normSphereMeasure d) :=
+    MemLp.of_bound hf.aestronglyMeasurable M (.of_forall fun x ↦ by
+      rw [Real.norm_eq_abs]
+      exact hM x)
+  set e : ℝ := 1 - 1 / (d : ℝ) with he
+  have he0 : 0 < e := by
+    have h2 : (2 : ℝ) ≤ d := by exact_mod_cast hd
+    have : 1 / (d : ℝ) ≤ 1 / 2 := one_div_le_one_div_of_le two_pos h2
+    linarith
+  set N : ℕ → ℝ := fun L ↦ (spherePolysDim d L : ℝ)
+  set a : ℕ → ℝ := fun L ↦ √(N L ^ e) with hadef
+  have ha : Tendsto a atTop atTop :=
+    Real.tendsto_sqrt_atTop.comp ((tendsto_rpow_atTop he0).comp (tendsto_spherePolysDim_atTop hd1))
+  have hfin : harmonicSeminormSq d f ≠ ∞ := by
+    obtain ⟨c, C, -, -, h⟩ := exists_harmonicSeminormSq_equiv hd1
+    exact ne_top_of_le_ne_top (ENNReal.mul_ne_top ENNReal.ofReal_ne_top hf2) (h f hf).2
+  set v : ℝ := (harmonicSeminormSq d f).toReal
+  have hv : Tendsto (fun L ↦ variance (linStat f) (dppMeasure (normSphereMeasure d)
+      (harmonicKernel d L) (spherePolysDim d L)) / a L ^ 2) atTop (𝓝 v) := by
+    have h := (ENNReal.tendsto_toReal hfin).comp
+      (tendsto_evariance_harmonicEnsemble hd1 hf hfL)
+    refine h.congr fun L ↦ ?_
+    have h0 : 0 ≤ N L ^ e := Real.rpow_nonneg (Nat.cast_nonneg _) _
+    simp only [Function.comp_apply, hadef]
+    rw [ENNReal.toReal_div, ← he, ENNReal.toReal_ofReal h0, Real.sq_sqrt h0]
+    rfl
+  exact tendsto_integral_exp_linStat (μ := normSphereMeasure d)
+    (K := fun L ↦ harmonicKernel d L) (n := fun L ↦ spherePolysDim d L)
+    (fun L ↦ isProjectionKernel_harmonicKernel hd1 L) (fun L ↦ hasTrace_harmonicKernel d L)
+    hf hM ha hv t
 
 /-- **Theorem 2.2**, the central limit theorem: for `d ≥ 2` and a bounded function `f ∈ H^{1/2}`,
 `√(N^{1+1/d}) (N⁻¹ ∑ f(x_i) - ∫ f dσ)` converges in law to `N(0, |||f|||²_{1/2})`. -/
@@ -700,37 +755,12 @@ theorem tendsto_map_harmonicEnsemble_gaussianReal (hd : 2 ≤ d) {f : Sph d → 
       rw [Real.norm_eq_abs]
       exact hM x)
   set e : ℝ := 1 - 1 / (d : ℝ) with he
-  have he0 : 0 < e := by
-    have h2 : (2 : ℝ) ≤ d := by exact_mod_cast hd
-    have : 1 / (d : ℝ) ≤ 1 / 2 := one_div_le_one_div_of_le two_pos h2
-    linarith
   set N : ℕ → ℝ := fun L ↦ (spherePolysDim d L : ℝ) with hNdef
   have hN (L : ℕ) : 0 < N L := by
     simp only [hNdef]
     exact_mod_cast spherePolysDim_pos d L
-  have hNtop : Tendsto N atTop atTop := by
-    obtain ⟨c, hc, hdim⟩ := exists_le_spherePolysDim hd1
-    refine tendsto_atTop_mono (f := fun L : ℕ ↦ c * L) (fun L ↦ ?_)
-      (tendsto_natCast_atTop_atTop.const_mul_atTop hc)
-    refine le_trans (mul_le_mul_of_nonneg_left ?_ hc.le) (hdim L)
-    calc (L : ℝ) ≤ ((max L 1 : ℕ) : ℝ) := by exact_mod_cast le_max_left L 1
-      _ ≤ _ := le_self_pow₀ (by exact_mod_cast le_max_right L 1) (by omega)
-  set a : ℕ → ℝ := fun L ↦ √(N L ^ e) with hadef
-  have ha : Tendsto a atTop atTop :=
-    Real.tendsto_sqrt_atTop.comp ((tendsto_rpow_atTop he0).comp hNtop)
-  have hfin : harmonicSeminormSq d f ≠ ∞ := by
-    obtain ⟨c, C, -, -, h⟩ := exists_harmonicSeminormSq_equiv hd1
-    exact ne_top_of_le_ne_top (ENNReal.mul_ne_top ENNReal.ofReal_ne_top hf2) (h f hf).2
+  set a : ℕ → ℝ := fun L ↦ √(N L ^ e)
   set v : ℝ := (harmonicSeminormSq d f).toReal
-  have hv : Tendsto (fun L ↦ variance (linStat f) (dppMeasure (normSphereMeasure d)
-      (harmonicKernel d L) (spherePolysDim d L)) / a L ^ 2) atTop (𝓝 v) := by
-    have h := (ENNReal.tendsto_toReal hfin).comp
-      (tendsto_evariance_harmonicEnsemble hd1 hf hfL)
-    refine h.congr fun L ↦ ?_
-    have h0 : 0 ≤ N L ^ e := Real.rpow_nonneg (hN L).le _
-    simp only [Function.comp_apply, hadef]
-    rw [ENNReal.toReal_div, ← he, ENNReal.toReal_ofReal h0, Real.sq_sqrt h0]
-    rfl
   have hprob (L : ℕ) := isProbabilityMeasure_harmonicEnsemble hd1 L
   set m : ℕ → ℝ := fun L ↦ ∫ x, linStat f x ∂harmonicEnsemble d L
   set Z : (L : ℕ) → (Fin (spherePolysDim d L) → Sph d) → ℝ := fun L x ↦
@@ -739,15 +769,11 @@ theorem tendsto_map_harmonicEnsemble_gaussianReal (hd : 2 ≤ d) {f : Sph d → 
   set ν : ℕ → ProbabilityMeasure ℝ := fun L ↦
     ⟨(harmonicEnsemble d L).map (Z L),
       (Measure.isProbabilityMeasure_map_iff (hZm L).aemeasurable).2 (hprob L)⟩
-   
   set γ : ProbabilityMeasure ℝ :=
     ⟨gaussianReal 0 (harmonicSeminormSq d f).toNNReal, inferInstance⟩
   have hlaw : Tendsto ν atTop (𝓝 γ) := by
     refine ProbabilityMeasure.tendsto_iff_tendsto_charFun.2 fun t ↦ ?_
-    have h := tendsto_integral_exp_linStat (μ := normSphereMeasure d)
-      (K := fun L ↦ harmonicKernel d L) (n := fun L ↦ spherePolysDim d L)
-      (fun L ↦ isProjectionKernel_harmonicKernel hd1 L) (fun L ↦ hasTrace_harmonicKernel d L)
-      hf hM ha hv t
+    have h := tendsto_law_standardized hd hf hM hf2 t
     have hγc : charFun (γ : Measure ℝ) t = Complex.exp (-(v * t ^ 2 / 2)) := by
       change charFun (gaussianReal 0 (harmonicSeminormSq d f).toNNReal) t = _
       rw [charFun_gaussianReal]
@@ -775,13 +801,10 @@ theorem tendsto_map_harmonicEnsemble_gaussianReal (hd : 2 ≤ d) {f : Sph d → 
   have hmean : m L = N L * ∫ y, f y ∂normSphereMeasure d :=
     integral_linStat_harmonicEnsemble hd1 L hfL
   have key : √(N L ^ (1 + 1 / (d : ℝ))) / N L = (a L)⁻¹ := by
-    have e1 : N L ^ e = N L ^ 2 / N L ^ (1 + 1 / (d : ℝ)) := by
-      rw [← Real.rpow_natCast (N L) 2, ← Real.rpow_sub (hN L), he]
-      congr 1
-      push_cast
-      ring
-    simp only [hadef]
-    rw [e1, Real.sqrt_div (sq_nonneg _), Real.sqrt_sq (hN L).le, inv_div]
+    have h := sqrt_rpow_mul_sqrt_rpow d (hN L)
+    refine eq_inv_of_mul_eq_one_left ?_
+    rw [← he] at h
+    rw [div_mul_eq_mul_div, mul_comm, h, div_self (hN L).ne']
   change (linStat f x - m L) / a L = √(N L ^ (1 + 1 / (d : ℝ))) *
     (linStat f x / N L - ∫ y, f y ∂normSphereMeasure d)
   have hNL := (hN L).ne'

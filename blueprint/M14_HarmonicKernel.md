@@ -33,3 +33,9 @@ Everything is transferred from the vendored `HarmonicEnsemble/` (paper MR3550366
    vendored ones by `rfl` (Lean, `scratch/rv2_a.lean`). `hasTrace` transfers directly;
    `isProjectionKernel_harmonicKernel` with `⟨h.measurable, h.memLp, h.conj_apply, h.integral_mul⟩`,
    `h := HarmonicEnsemble.isProjectionKernel_harmonicKernel hd L`.
+
+## Implementation notes
+* The Gamma ratio `Γ(L+1+s)/(L! L^s) → 1` is Tau Ceti's `Real.isEquivalent_Gamma_natCast_add_one_add` (private `tendsto_Gamma_add_one_add_div`).
+* Steps 1–2 are the private lemma `abs_sub_free_solution_le`, for any solution of `y'' + (N² + q) y = 0` with `|q| ≤ Q/m²`, `|y| ≤ Y`; step 3 uses `re_mul_cos_add_im_mul_sin_sq`.
+* Step 4: `exists_abs_integral_jacobiU_sq_sub_le` (the bound of `∫ u² - E₀π/2`), then `tendsto_natCast_mul_meanE` (the squeeze). The elementary integrals `∫ (1/t + 1/(π-t))` and `∫ t⁻²` are in `RoughHarmonic/Weight.lean`, which this module imports.
+* The module also has the consequences of (4) that M15 and M18 share: `tendsto_spherePolysDim_atTop`, `tendsto_pow_div_spherePolysDim_rpow`, `pow_rpow_one_sub_inv`, and `jacobiConst_pos`.
