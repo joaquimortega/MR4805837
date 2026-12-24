@@ -22,8 +22,6 @@ Lemma 2.16 and Theorems 2.5 and 2.6 of the paper.
   conjugates of the coordinates of `AnalysisToolkit.sphereCoherentVector`.
 * SIMPLIFICATION: the mollifiers have mass one as soon as `0 < C_{p,N} < ∞`, which follows from
   the convergence of `C_{p,N}`; no separate study of the masses at finite `N` is needed.
-* The hypothesis `1 ≤ N` of `isProjectionKernel_sphericalKernel` is not used: for `N = 0` the
-  kernel is zero. It is kept because the statements are frozen; the linter reports it.
 -/
 
 @[expose] public noncomputable section
@@ -289,7 +287,7 @@ private theorem integral_sphericalBasis_mul_star (N : ℕ) (j k : Fin N) :
     exact mul_comm _ _
 
 /-- The kernel of the spherical ensemble is a projection kernel. -/
-theorem isProjectionKernel_sphericalKernel {N : ℕ} (hN : 1 ≤ N) :
+theorem isProjectionKernel_sphericalKernel (N : ℕ) :
     IsProjectionKernel (normSphereMeasure 2) (sphericalKernel N) := by
   rw [sphericalKernel_eq_finiteRankKernel]
   exact isProjectionKernel_of_orthonormal (measurable_sphericalBasis N) (memLp_sphericalBasis N)
@@ -834,7 +832,7 @@ theorem tendsto_evariance_sphericalEnsemble {f : Sph 2 → ℝ} (hf : Measurable
   have hdiag : Integrable (fun x ↦ (sphericalKernel N x x).re * f x ^ 2) (normSphereMeasure 2) := by
     simp only [sphericalKernel_self_re]
     exact hf2.integrable_sq.const_mul _
-  rw [sphericalEnsemble, evariance_linStat_dppMeasure (isProjectionKernel_sphericalKernel hN)
+  rw [sphericalEnsemble, evariance_linStat_dppMeasure (isProjectionKernel_sphericalKernel N)
     (hasTrace_sphericalKernel N) hf hdiag, varianceForm]
   have hq := lintegral_sub_rpow_mul_kernel_eq hp hN h0 ht f
   simp only [ENNReal.rpow_two, sub_self, Real.rpow_zero, ENNReal.ofReal_one, one_mul] at hq
@@ -908,7 +906,7 @@ theorem tendsto_evariance_countIn_sphericalEnsemble {A : Set (Sph 2)} (hA : Meas
     (ENNReal.ofReal_pos.2 (Real.sqrt_pos.2 (by exact_mod_cast hN))).ne'
   rw [show (2 : ℝ) - 1 = 1 by norm_num, Real.rpow_one] at hq
   rw [hcount, sphericalEnsemble, evariance_linStat_dppMeasure
-    (isProjectionKernel_sphericalKernel hN) (hasTrace_sphericalKernel N) hχm hdiag,
+    (isProjectionKernel_sphericalKernel N) (hasTrace_sphericalKernel N) hχm hdiag,
     varianceForm_indicator, hq]
   have hcomm (X : ℝ≥0∞) : 2⁻¹ * (ENNReal.ofReal √N * X) = 2⁻¹ * X * ENNReal.ofReal √N := by
     ring

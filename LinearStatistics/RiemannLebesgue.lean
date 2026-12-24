@@ -81,7 +81,7 @@ private lemma tendsto_integral_toReal_mul_cos {X ι : Type*} [MeasurableSpace X]
 
 /-- `∫ F(x) cos (Λ_i δ(x) - φ_i) dμ(x) → 0` if `Λ_i → ∞` and the image of `μ` under `δ` is
 absolutely continuous. The phases `φ_i` are arbitrary. -/
-theorem tendsto_integral_mul_cos {X ι : Type*} [MeasurableSpace X] {μ : Measure X} [SigmaFinite μ]
+theorem tendsto_integral_mul_cos {X ι : Type*} [MeasurableSpace X] {μ : Measure X}
     {l : Filter ι} {F : X → ℝ} (hF : Integrable F μ) {δ : X → ℝ} (hδ : Measurable δ)
     (hac : μ.map δ ≪ volume) {Λ φ : ι → ℝ} (hΛ : Tendsto Λ l atTop) :
     Tendsto (fun i ↦ ∫ x, F x * Real.cos (Λ i * δ x - φ i) ∂μ) l (𝓝 0) := by

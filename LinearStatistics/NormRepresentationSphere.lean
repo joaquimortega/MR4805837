@@ -14,9 +14,6 @@ Proposition 2.15 and Theorem 2.4 of the paper.
 
 ## Implementation notes
 
-* The instance `l.IsCountablyGenerated` is not needed: the lower bound has no Fatou lemma in the
-  index of the mollifiers, so every filter is allowed. It is kept because the statements are
-  frozen; for this reason the linter `unusedSectionVars` reports it.
 * SIMPLIFICATION: the lower bound for `C¹` functions uses the uniform continuity of the derivative
   along the geodesics, `(g, t) ↦ ⟨∇f(gγ(t)), gγ'(t)⟩` on `O(d+1)` near `t = 0`.
 -/
@@ -370,7 +367,7 @@ private theorem tendsto_sphereInteraction_aux (hd : 1 ≤ d) {f : Sph d → ℝ}
     exact hn n
   · exact (limsup_le_limsup (Eventually.of_forall hup)).trans_eq hU.limsup_eq
 
-variable {ι : Type*} {l : Filter ι} [l.IsCountablyGenerated] {ϱ : ι → ℝ → ℝ≥0∞}
+variable {ι : Type*} {l : Filter ι} {ϱ : ι → ℝ → ℝ≥0∞}
 
 /-- The lower bound for a `C¹` function. -/
 theorem lintegral_sphereGrad_le_liminf_sphereInteraction (hd : 1 ≤ d) {f : Sph d → ℝ}
