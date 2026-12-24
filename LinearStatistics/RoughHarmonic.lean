@@ -441,9 +441,6 @@ private lemma exists_integral_roughInt_far_le (hd : 1 ≤ d) {δ : ℝ} (hδ : 0
   refine h2.trans_eq ?_
   ring
 
-/-- The area `ω_n` is positive. -/
-private lemma sphereArea_pos' (n : ℕ) : 0 < sphereArea n := HarmonicEnsemble.sphereArea_pos n
-
 /-- The integral of `k_L(r) r sin^{d-1} r` on `(δ, π)` as a Lebesgue integral. -/
 private lemma lintegral_ofReal_roughInt (hd : 1 ≤ d) (L : ℕ) {δ : ℝ} (hδ : 0 ≤ δ)
     (hδπ : δ ≤ Real.pi) :
@@ -463,7 +460,7 @@ private lemma roughMass_eq (hd : 1 ≤ d) (L : ℕ) :
     roughMass d L = ENNReal.ofReal (sphereArea (d - 1) / sphereArea d *
       ∫ r in (0 : ℝ)..Real.pi, roughInt d L r) := by
   have h : 0 ≤ sphereArea (d - 1) / sphereArea d :=
-    (div_pos (sphereArea_pos' _) (sphereArea_pos' _)).le
+    (div_pos (sphereArea_pos _) (sphereArea_pos _)).le
   rw [roughMass, sphereMass, lintegral_ofReal_roughInt hd L le_rfl Real.pi_pos.le,
     ENNReal.ofReal_mul h]
 
@@ -514,8 +511,8 @@ private lemma roughConst_eq (hd : 1 ≤ d) :
   have : (0 : ℝ) < d := by exact_mod_cast hd
   have hG1 := Real.Gamma_pos_of_pos (show (0 : ℝ) < d + 1 by positivity)
   have hωK : sphereArea (d - 1) / sphereArea d * bbmConst d 1 = Real.pi⁻¹ := by
-    have := sphereArea_pos' d
-    have := sphereArea_pos' (d - 1)
+    have := sphereArea_pos d
+    have := sphereArea_pos (d - 1)
     rw [bbmConst_one hd]
     field_simp
   have hBK : B * bbmConst d 1 = 2 ^ (d + 2) * Real.Gamma ((d : ℝ) / 2 + 1) ^ 2 /
@@ -626,8 +623,8 @@ private lemma roughLimit_pos (d : ℕ) :
       (Real.pi * sphereArea d * Real.Gamma (d + 1) ^ 2) := by
   have := Real.Gamma_pos_of_pos (show (0 : ℝ) < d / 2 + 1 by positivity)
   have := Real.Gamma_pos_of_pos (show (0 : ℝ) < d + 1 by positivity)
-  have := sphereArea_pos' d
-  have := sphereArea_pos' (d - 1)
+  have := sphereArea_pos d
+  have := sphereArea_pos (d - 1)
   positivity
 
 /-- Eventually `0 < C_L < ∞`. -/
@@ -663,7 +660,7 @@ private lemma sphereMass_indicator_le (hd : 1 ≤ d) {δ B : ℝ} (hδ : 0 ≤ �
   set F : ℝ → ℝ≥0∞ := (Ici δ).indicator fun r ↦ ENNReal.ofReal (harmonicProfile d L r * r)
     with hF
   have hc0 : 0 ≤ sphereArea (d - 1) / sphereArea d :=
-    (div_pos (sphereArea_pos' _) (sphereArea_pos' _)).le
+    (div_pos (sphereArea_pos _) (sphereArea_pos _)).le
   rw [sphereMass, ENNReal.ofReal_mul hc0]
   gcongr
   have e : ∀ r, F r * ENNReal.ofReal (Real.sin r ^ (d - 1)) = (Ici δ).indicator
@@ -823,7 +820,7 @@ theorem tendsto_evariance_countIn_harmonicEnsemble (hd : 2 ≤ d) {A : Set (Sph 
           (d * Real.pi ^ 2 * sphereArea d * Real.Gamma (d + 1) ^ (1 + 1 / (d : ℝ)))) *
         μHE[d - 1] (TauCeti.essentialBoundary (normSphereMeasure d) A))) := by
   have h := tendsto_evariance_countIn_harmonicEnsemble_spherePerimeter (show 1 ≤ d by omega) hA
-  have hω := sphereArea_pos' d
+  have hω := sphereArea_pos d
   have hG := Real.Gamma_pos_of_pos (show (0 : ℝ) < d + 1 by positivity)
   rw [spherePerimeter_eq_euclideanHausdorffMeasure hd hA, ← mul_assoc,
     ← ENNReal.ofReal_mul (by positivity)] at h
