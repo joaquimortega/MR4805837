@@ -14,6 +14,8 @@ public import LinearStatistics.FiniteGinibre
 public import LinearStatistics.Ginibre
 public import LinearStatistics.HarmonicKernel
 public import LinearStatistics.Kernels
+public import LinearStatistics.ManifoldDefs
+public import LinearStatistics.ManifoldElementary
 public import LinearStatistics.NormRepresentation
 public import LinearStatistics.NormRepresentationSphere
 public import LinearStatistics.QuadraticForms
