@@ -29,4 +29,10 @@ theorem tendsto_integral_mul_cos {X ι : Type*} [MeasurableSpace X] {μ : Measur
     Tendsto (fun i ↦ ∫ x, F x * Real.cos (Λ i * δ x - φ i) ∂μ) l (𝓝 0) := by
   sorry
 
+/-- The image of the Lebesgue measure of `ℝ^d × ℝ^d` under the distance is absolutely continuous. -/
+theorem map_dist_absolutelyContinuous {d : ℕ} (hd : 1 ≤ d) :
+    ((volume : Measure (EuclideanSpace ℝ (Fin d))).prod volume).map (fun p ↦ dist p.1 p.2) ≪
+      volume := by
+  sorry
+
 end LinearStatistics

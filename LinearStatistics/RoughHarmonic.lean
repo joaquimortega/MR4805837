@@ -34,7 +34,7 @@ def harmonicProfile (d L : ℕ) (r : ℝ) : ℝ :=
 def roughMass (d L : ℕ) : ℝ≥0∞ :=
   sphereMass d fun r ↦ ENNReal.ofReal (harmonicProfile d L r * r)
 
-/-- Formula (33), with the constant corrected:
+/-- Formula (35), with the constant corrected:
 `C_L / (L^{d-1} log L) → B_d = 2^{d+2} ω_{d-1} Γ(d/2+1)² / (π ω_d Γ(d+1)²)`. -/
 theorem tendsto_roughMass (hd : 1 ≤ d) :
     Tendsto (fun L : ℕ ↦ roughMass d L / ENNReal.ofReal ((L : ℝ) ^ (d - 1) * Real.log L)) atTop

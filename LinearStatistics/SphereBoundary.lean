@@ -53,8 +53,7 @@ theorem lintegral_comp_invStereo (hd : 1 ≤ d) {F : Sph d → ℝ≥0∞} (hF :
   sorry
 
 /-- The change of the Hausdorff measure under the stereographic projection. -/
-theorem euclideanHausdorffMeasure_image_invStereo (k : ℕ) {B : Set (EuclideanSpace ℝ (Fin d))}
-    (hB : MeasurableSet B) :
+theorem euclideanHausdorffMeasure_image_invStereo (k : ℕ) (B : Set (EuclideanSpace ℝ (Fin d))) :
     μHE[k] (invStereo d '' B) = ∫⁻ z in B, ENNReal.ofReal (confFactor z ^ k) ∂μHE[k] := by
   sorry
 

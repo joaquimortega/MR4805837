@@ -9,6 +9,7 @@ public import LinearStatistics.Kernels
 public import AnalysisToolkit.Determinantal.Concentration
 public import BeurlingLandau.Manifold.Weyl
 public import BeurlingLandau.Manifold.Volume
+import TauCeti.Geometry.Manifold.Riemannian.VolumeDensity.Support
 
 /-!
 # Equidistribution of the harmonic ensemble on a compact manifold
@@ -59,6 +60,26 @@ variable (I) in
 over the geodesic balls. -/
 def discrepancy {n : ℕ} (x : Fin n → M) : ℝ :=
   ⨆ p : M × ℝ, |countIn (Metric.ball p.1 p.2) x / n - (normVolume I M).real (Metric.ball p.1 p.2)|
+
+omit [I.Boundaryless] [IsRiemannianManifold I M] in
+/-- The normalized volume is a probability measure. -/
+theorem isProbabilityMeasure_normVolume [Nonempty M] :
+    IsProbabilityMeasure (normVolume I M) := by
+  constructor
+  have h : TauCeti.riemannianVolume I M univ ≠ 0 := isOpen_univ.measure_ne_zero _ univ_nonempty
+  simp [normVolume, ENNReal.inv_mul_cancel h (measure_ne_top _ _)]
+
+/-- Concentration of the number of points in a set, at the scale of the number of points. -/
+theorem measure_le_abs_countIn_sub_le_exp {X : Type*} [MeasurableSpace X] {μ : Measure X}
+    [SigmaFinite μ] {K : X → X → ℂ} {n : ℕ}
+    (hK : IsProjectionKernel μ K) (hn : HasTrace μ K n) {A : Set X} (hA : MeasurableSet A) {η : ℝ}
+    (h0 : 0 < η) (h1 : η ≤ 1) (hv : variance (countIn A) (dppMeasure μ K n) ≤ n) :
+    dppMeasure μ K n {x | η * n ≤ |countIn A x - ∫ y, countIn A y ∂dppMeasure μ K n|} ≤
+      ENNReal.ofReal (2 * Real.exp (-(η ^ 2 * n / 4))) := by
+  refine (measure_le_abs_countIn_sub_le hK hn hA (t := η / 2) (by positivity) (by linarith)
+    (η * n)).trans (ENNReal.ofReal_le_ofReal ?_)
+  gcongr
+  nlinarith [mul_le_mul_of_nonneg_left hv (sq_nonneg (η / 2))]
 
 /-- A finite family of balls that approximates all the balls from inside and from outside: at most
 `C N^{m+1}` balls, with an error `C/N` in the volume. The empty set is also allowed. -/

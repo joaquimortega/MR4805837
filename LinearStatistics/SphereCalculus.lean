@@ -6,6 +6,7 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import LinearStatistics.SphereGeometry
+import TauCeti.MeasureTheory.Function.Lp.Dual
 
 /-!
 # Calculus and regularization on the sphere

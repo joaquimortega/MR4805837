@@ -26,3 +26,4 @@ Final report: per declaration proved / not proved (why), statement problems, las
 * The vendored folders `HarmonicEnsemble/` and `BeurlingLandau/` are never edited. They are compiled.
 * Keep files under 1000 lines: split a long module into `LinearStatistics/<Module>/<Part>.lean` and keep the frozen statements in `LinearStatistics/<Module>.lean`.
 * Numerals in statements: every binder over `ℕ` that is cast must have its type written.
+* `HarmonicEnsemble` and `AnalysisToolkit` both define `geoDist`, `Sph`: open only `AnalysisToolkit`.

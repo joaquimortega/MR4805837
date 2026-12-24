@@ -6,6 +6,7 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import LinearStatistics.Variance
+import TauCeti.Analysis.Calculus.FDeriv.Det.Basic
 
 /-!
 # A central limit theorem for projection processes
@@ -22,6 +23,17 @@ open scoped ENNReal NNReal InnerProductSpace
 open ProbabilityTheory
 
 namespace LinearStatistics
+
+/-- Jacobi's formula for a matrix whose entries are differentiable functions of a real
+variable. -/
+theorem hasDerivAt_det {n : ℕ} (A : ℝ → Matrix (Fin n) (Fin n) ℂ)
+    (A' : Matrix (Fin n) (Fin n) ℂ) (a : ℝ)
+    (h : ∀ i j, HasDerivAt (fun t ↦ A t i j) (A' i j) a) (hd : IsUnit (A a).det) :
+    HasDerivAt (fun t ↦ (A t).det) ((A a).det * ((A a)⁻¹ * A').trace) a := by
+  open scoped Matrix.Norms.Operator in
+  have h1 : HasDerivAt A A' a := hasDerivAt_pi.2 fun i ↦ hasDerivAt_pi.2 fun j ↦ h i j
+  have h2 := ((Matrix.hasFDerivAt_det hd).restrictScalars ℝ).comp_hasDerivAt a h1
+  exact h2
 
 /-- Let `A` be a bounded self-adjoint operator with `‖A‖ ≤ M` and `φ₁, …, φ_n` an orthonormal family
 with projection `P`. Let `V = ∑ ‖A φ_i - P A φ_i‖²` and `m = ∑ ⟨φ_i, A φ_i⟩`. For `|t| M ≤ 1/2`,

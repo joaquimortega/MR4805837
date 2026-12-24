@@ -16,7 +16,7 @@ One file per group of modules; the Lean statements are in `LinearStatistics/<Mod
 | M11_Ginibre | `Ginibre`, `FiniteGinibre` | Lemmas 2.17, 2.18, Theorems 2.7, 2.8, 2.10, 2.11 | M03, M04, M09 |
 | M12_BesselAsymptotics | `BesselAsymptotics` | asymptotics of `J_{d/2}` | `Kernels` |
 | M13_BesselProcess | `RiemannLebesgue`, `BesselProcess` | Proposition 2.12, Theorem 2.13 | M03, M04, M09, M12 |
-| M14_HarmonicKernel | `HarmonicKernel` | (3), (18), (19) | `HarmonicEnsemble/` |
+| M14_HarmonicKernel | `HarmonicKernel` | (4), (16), (17) | `HarmonicEnsemble/` |
 | M15_RoughHarmonic | `RoughHarmonic` | Theorem 2.3 | M07, M08, M09, M14 |
 | M16_QuadraticForms | `QuadraticForms` | Proposition 2.14, (20), (24) | M05 |
 | M17_CentralLimit | `CentralLimit` | Soshnikov's theorem, quoted in the paper | M09 |
@@ -30,7 +30,7 @@ Energies have values in `[0,∞]`: `∫|∇f|^p` = `gradEnergy p f` (`∞` witho
 So a statement `Tendsto … (𝓝 (c * gradEnergy 2 f))` contains "the limit is finite if and only if `f ∈ H¹`".
 
 ## Changes with respect to the paper
-* The constants of Theorems 2.3 and 2.13, of (33), (35), (36), the value of `K_d` on p. 6, the kernels (6) and (7) and the constants that depend on (7) are corrected.
+* The constants of Theorems 2.3 and 2.13, of (35), (36), the value of `K_d` on p. 6, the kernels (6) and (7) and the constants that depend on (7) are corrected.
 * Dávila and Bourgain–Brezis–Mironescu in `ℝ^d` are proved, not quoted, with the same scheme as on the sphere: an exact upper bound (Jensen, Fubini, polar coordinates), a lower bound for `C¹` functions (Fatou), and the regularization. Theorem 2.9 is reduced to them: near the diagonal `ϱ_n` is replaced by the radial `h_n 1_{r<δ}`, which are radial mollifiers.
 * On the sphere the Jacobians of `Φ_y`, `T_{y,t}` are replaced by the right invariance of the Haar measure of `O(d+1)`.
 * The regularization on the sphere uses a weight supported near the identity of `O(d+1)`; the one of the paper does not converge to `f`.

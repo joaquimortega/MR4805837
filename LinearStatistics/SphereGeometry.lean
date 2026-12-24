@@ -8,6 +8,8 @@ module
 public import LinearStatistics.Constants
 public import AnalysisToolkit.Sphere.Euclidean.Surface
 public import TauCeti.Probability.Distributions.Uniform.Sphere.Rotation
+import HarmonicEnsemble.Zonal
+import AnalysisToolkit.Sphere.Euclidean.PlaneRotations
 
 /-!
 # Integration on the sphere with random rotations
@@ -124,6 +126,11 @@ theorem le_liminf_lintegral_haarRot_inner (hd : 1 ≤ d) {p : ℝ} (hp : 0 < p) 
     ENNReal.ofReal (bbmConst d p) * ∫⁻ x, ‖V x‖ₑ ^ p ∂normSphereMeasure d ≤
       liminf (fun η : ℝ ↦ ∫⁻ g, ENNReal.ofReal (|⟪V (g • circlePoint d 0),
         (g : Amb d →L[ℝ] Amb d) (circleTangent d 0)⟫_ℝ| - η) ^ p ∂haarRot d) (𝓝[>] 0) := by
+  sorry
+
+/-- The image of `σ ⊗ σ` under the distance is absolutely continuous. -/
+theorem map_geoDist_absolutelyContinuous {d : ℕ} (hd : 1 ≤ d) :
+    ((normSphereMeasure d).prod (normSphereMeasure d)).map (fun p ↦ geoDist p.1 p.2) ≪ volume := by
   sorry
 
 end LinearStatistics

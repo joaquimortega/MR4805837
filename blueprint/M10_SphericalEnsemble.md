@@ -9,3 +9,4 @@
 * Mollifier: (i) by `lintegral_comp_geoDist` and division by the mass (`0<mass<∞` for `N≥1`; at `N=0` irrelevant). (ii) for `r≥δ`: `N^{(p+2)/2}cos^{2(N-1)}(δ/2)π^p→0`, masses converge to a positive limit.
 * Theorem 2.5: `varianceForm=½∬|f-f|²K²=½·C_{2,N}·𝓘_2(ϱ_{2,N},f)` (on the diagonal `r=0` both integrands vanish) `→½·4·K_{2,2}∫|∇f|²=∫|∇f|²`, `K_{2,2}=½`. Division by `√N^{2-p}=1`. `evariance_linStat_dppMeasure`: `K(x,x)f²=Nf²` integrable. If the limit is `∞`: `ENNReal.Tendsto.mul` with a positive finite limit.
 * Theorem 2.6: `varianceForm_indicator`, `Var/√N=½C_{1,N}𝓘_1(ϱ_{1,N},χ_A)→½√π(2/π)[χ_A]_{BV}`, `[χ_A]_{BV}=H¹/(4π)` (`sphereArea 2=4π`): `1/(4π√π)`. `countIn A=linStat (A.indicator 1)`.
+**Orthonormality**: public lemma `AnalysisToolkit.integral_inner_sphereCoherentVector` with `n=N-1` (it covers the pole, any `s(x)` gives a vector); measure: `AnalysisToolkit.map_sphereOfComplex_chordalMeasure`.
