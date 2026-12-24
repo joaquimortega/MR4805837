@@ -15,7 +15,17 @@ import TauCeti.Geometry.Euclidean.Volume.Measure
 /-!
 # Perimeter and the measure theoretic boundary in Euclidean spaces
 
-The theorem of De Giorgi and Federer: `[χ_A]_{BV} = H^{d-1}(∂_* A)`. It comes from Tau Ceti.
+The theorem of De Giorgi and Federer, `[χ_A]_{BV} = H^{d-1}(∂_* A)`, which M. Levi, J. Marzo and
+J. Ortega-Cerdà use in *Linear statistics of determinantal point processes and norm
+representations*.
+
+## Main results
+
+* `totalVar_eq_totalVariationOn`: the total variation of this project is the one of Tau Ceti.
+* `perimeter_eq_euclideanHausdorffMeasure`: the theorem, for every Borel set.
+
+The theorem comes from Tau Ceti: the inequality `≤` in every dimension, the other one for
+dimension at least `2`; in dimension `1` the line is identified isometrically with `ℝ`.
 -/
 
 @[expose] public noncomputable section
@@ -61,7 +71,7 @@ theorem essentialBoundary_preimage_linearIsometryEquiv {F : Type*} [NormedAddCom
   ext x
   simp only [mem_essentialBoundary, mem_essentialInterior, mem_essentialExterior, mem_preimage, h]
 
-/-- One of the two inequalities, in every dimension. -/
+/-- The perimeter is at most the Hausdorff measure `H^{d-1}` of the measure theoretic boundary. -/
 theorem perimeter_le_euclideanHausdorffMeasure {A : Set E} (hA : MeasurableSet A) :
     perimeter A ≤ μHE[Module.finrank ℝ E - 1] (TauCeti.essentialBoundary volume A) := by
   have := TauCeti.perimeter_le_euclideanHausdorffMeasure_essentialBoundary_inter ⊤

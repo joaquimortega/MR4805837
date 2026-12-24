@@ -14,3 +14,9 @@ Let `φ_n = (bump E n).normed volume`, `f_n = regularize f n = φ_n ⋆ f`. `φ_
 * `interaction_le_liminf_regularize`: the weight can be `∞`, and then the integrand need not converge a.e. (`f(x)=f(y)`, `f_n(x)≠f_n(y)`). First the pointwise inequality `b*c≤liminf(a_n*c)` if `a_n→b` in `[0,∞]` (`b=0` trivial, otherwise `ENNReal.Tendsto.mul_const (.inl hb)`), with `c=(edist x y^p)⁻¹*g(dist x y)`; then Fatou (`lintegral_liminf_le`). In `interaction_regularize_le` take constants out with `lintegral_mul_const''`, which needs no finiteness.
 * Shortcuts, compiled in Tau Ceti `BoundedVariation/Convolution.lean`: `tendsto_lintegral_enorm_fderiv_normed_convolution` gives `∫|∇f_n|→totalVar f` with `rOut→0` (`tendsto_one_div_add_atTop_nhds_zero_nat`), after `totalVar_eq_totalVariationOn` (import `LinearStatistics.EssentialBoundary`; no cycle) and `‖gradient‖=‖fderiv‖` (`simp [gradient]`); so `totalVar_le_liminf_regularize`. `ContDiffBump.totalVariationOn_normed_convolution_le` for `lintegral_gradient_regularize_le_totalVar`. `regularize f n` is the convolution of `(bump E n).normed volume` and `f` by `rfl`.
 * `totalVar_eq`: take a strongly measurable representative of `G` before the definition of `u`; `φ_n⋆u` is the vector valued convolution with `lsmul`.
+
+## Implementation notes
+* `IsWeakGradient.totalVar_eq`, the inequality `≥`: no approximation of `-G/|G|` by test fields. The limit `∫|∇f_n| → totalVar f` comes from Tau Ceti and `∇f_n → G` a.e., so Fatou's lemma gives it.
+* `tendsto_lintegral_regularize_sub`, `lintegral_gradient_regularize_le_totalVar` and `totalVar_le_liminf_regularize` are lemmas of Tau Ceti.
+* `lintegral_gradient_regularize_le` has no hypothesis on `f`: if `f` has no weak gradient the right-hand side is `∞`.
+* The lemma that the double integral only depends on the a.e. class of `f` is public, `interaction_congr_ae`, and `NormRepresentation.lean` uses it.

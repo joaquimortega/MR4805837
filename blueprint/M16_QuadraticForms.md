@@ -6,3 +6,9 @@
 * Manifold: `δ=dist`; midpoints by `isGeodesicSpace_of_completeSpace` and `IsGeodesicSpace.exists_dist_eq_dist_sub`. `riemannianVolume` σ-finite. Drop the restriction `δ<3r₀/2`.
 * `exists_sphereGagliardoHalf_equiv`: left: `sin(θ/2)≤θ/2≤θ` and `cos≤1`, so `θ^{d+1}≥sin^{d+1}cos^{d-1}` (at `θ=0` numerator 0; at `θ=π`, `d≥2`, the denominator is 0 and the quotient is `∞` or `0`: fine for `≥`). Right: apply the proposition with `δ=geoDist`, `m=d`, `s=1/2`, `K=1/(sin^{d+1}cos^{d-1})`, `r₀=π/2`. Balls: `σ(cap(r))≥c r^d` for `r≤π/2` (AnalysisToolkit `Caps.lean` or `lintegral_comp_geoDist`). Kernel: `∫_{r≤θ<2r}K=c_d∫sin^{d-1}ρ/(sin^{d+1}(ρ/2)cos^{d-1}(ρ/2))dρ=c_d2^{d-1}∫_r^{π}dρ/sin²(ρ/2)≤C/r`. `2r₀=π`: the pairs with `θ=π` are a null set. Midpoints on the sphere: `(x+y)/|x+y|`, or for antipodal points any orthogonal unit vector (`d≥1`); with rotations: `x=gγ(0)`, `y=gγ(ρ)`, midpoint `gγ(ρ/2)`.
 * `TauCeti.Manifold.isGeodesicSpace_of_completeSpace` has `I` explicit. Midpoints on the sphere, also for antipodal points: AnalysisToolkit `exists_orthonormal_geodesic`, `exists_geoDist_eq`.
+
+## Implementation notes
+* The ring estimate is split into `enorm_sq_mul_le_of_midpoint`, `lintegral_lintegral_add_mul_symm`, `lintegral_annulus_le_quotient` and `ring_constant_eq`.
+* The lower bound for the measure of the caps is AnalysisToolkit's `exists_normSphereMeasure_cap_bounds`.
+* The kernel on a ring is bounded with `sin(θ/2) ≥ θ/π`, which gives `Λ/r` without integrating `sin⁻²`.
+* The midpoint on the sphere is `cos(θ/2) x + sin(θ/2) b`, with `b` from `exists_orthonormal_geodesic`.

@@ -11,3 +11,9 @@
   3. `h̃_i` is a radial mollifier: fix `x∈K₀`; `|x-y|^p≤1` in `B(x,1)`, so (c) gives `∫_{B(x,1)}|ϱ_i-h_i|→0`, (b) `∫_{B(x,1)}h_i→1`, and `∫_{δ'≤|x-y|<1}h_i≤∫_{|x-y|≥δ'}ϱ_i/|x-y|^p+∫_{B(x,1)}|ϱ_i-h_i|→0`.
   4. `tendsto_interaction` for `h̃_i`, and 1, 2. The error terms tend to 0, so the limits agree also when the limit is `∞`.
   (`Ω` need not be open. In step 2, for the pairs with `y∈K₀`, `|ϱ_i(x,y)-h_i(|x-y|)|` is symmetric by (d). Lower bound: `𝓘≥𝓘̃-e_i` and `ENNReal.Tendsto.sub`, valid also if the limit is `∞`. `ϱ_i=ofReal(ϱ_i).toReal` by `ne_top`.)
+
+## Implementation notes
+* The increment estimate `∫|F(x+h)-F(x)|^p ≤ ∫|⟨∇F,h⟩|^p` is Tau Ceti's `ContDiff.setLIntegral_enorm_comp_add_sub_rpow_le`.
+* The upper bound needs no case distinction when the energy is infinite.
+* The theorems for `p > 1` and `p = 1` share `tendsto_interaction_of_regularize`.
+* In Theorem 2.9 the radius is `δ = 1/2`. Steps 1, 2 and 4 are `tendsto_interaction_of_close_to_radial`, step 3 is `tendsto_lintegral_ball_of_asymp` and `isRadialMollifier_of_asymp`.

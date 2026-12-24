@@ -14,7 +14,20 @@ import Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral
 /-!
 # The constant of the norm representations
 
-`K_{d,p}` is the mean of `|⟨e, ξ⟩|^p` over the unit sphere of `ℝ^d`.
+`K_{d,p}` is the mean of `|⟨e, ξ⟩|^p` over the unit sphere of `ℝ^d`: the constant of the norm
+representations of M. Levi, J. Marzo and J. Ortega-Cerdà, *Linear statistics of determinantal
+point processes and norm representations*.
+
+## Main results
+
+* `bbmConst_pos`, `bbmConst_one`, `bbmConst_two`, `bbmConst_two_one`: positivity and special
+  values.
+* `lintegral_mul_comp_direction`: polar coordinates for a product of a radial function and a
+  function of the direction.
+* `lintegral_enorm_inner_rpow`: `∫ |⟨v, ξ⟩|^p dσ(ξ) = K_{d,p} |v|^p`.
+
+The last formula is proved by computing the Gaussian integral `∫ |⟨v, h⟩|^p e^{-|h|²} dh` in two
+ways, in coordinates and in polar coordinates.
 -/
 
 @[expose] public noncomputable section
@@ -28,6 +41,12 @@ open TauCeti.Probability
 
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
   [MeasurableSpace E] [BorelSpace E]
+
+/-- The area of the unit sphere is positive. -/
+theorem sphereArea_pos (d : ℕ) : 0 < sphereArea d := by
+  have := Real.Gamma_pos_of_pos (show (0 : ℝ) < ((d : ℝ) + 1) / 2 by positivity)
+  unfold sphereArea
+  positivity
 
 /-- `K_{d,p} > 0` for `d ≥ 1`, `p > 0`. -/
 theorem bbmConst_pos {d : ℕ} (hd : 1 ≤ d) {p : ℝ} (hp : 0 < p) : 0 < bbmConst d p := by
@@ -52,7 +71,8 @@ theorem bbmConst_two {d : ℕ} (hd : 1 ≤ d) : bbmConst d 2 = 1 / d := by
   rw [bbmConst, h3, h4]
   field_simp
 
-/-- `K_d = K_{d,1} = ω_d / (π ω_{d-1})`. The paper has `√π` instead of `π`. -/
+/-- `K_d = K_{d,1} = ω_d / (π ω_{d-1})`. The first expression for `K_d` on page 6 of the paper is
+different, see item 1.1 of `NOTEBOOK.md`. -/
 theorem bbmConst_one {d : ℕ} (hd : 1 ≤ d) :
     bbmConst d 1 = sphereArea d / (Real.pi * sphereArea (d - 1)) := by
   have : (0 : ℝ) < d := by exact_mod_cast hd
@@ -85,7 +105,7 @@ theorem bbmConst_two_one : bbmConst 2 1 = 2 / Real.pi := by
   rw [show (2 - 1 : ℕ) = 1 from rfl, h1, Nat.cast_ofNat, h, h', Real.Gamma_one, Real.rpow_one]
   field_simp
 
-/-- Polar coordinates with a direction:
+/-- Polar coordinates with a radius and a direction:
 `∫ g(|h|) F(h/|h|) dh = (∫ g(|h|) dh) (∫ F dσ)`. -/
 theorem lintegral_mul_comp_direction [Nontrivial E] {g : ℝ → ℝ≥0∞} (hg : Measurable g)
     {F : E → ℝ≥0∞} (hF : Measurable F) :

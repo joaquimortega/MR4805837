@@ -6,14 +6,20 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import LinearStatistics.Defs
+import TauCeti.MeasureTheory.Constructions.HaarToSphere
 
 /-!
 # The Riemann-Lebesgue lemma for functions of the distance
 
 If `F` is integrable and the image of the measure under `δ` has a density, the integrals of
-`F cos (Λ δ - φ)` tend to zero when `Λ → ∞`, uniformly in the phase `φ`.
+`F cos (Λ δ - φ)` tend to zero when `Λ → ∞`, uniformly in the phase `φ`. This is the oscillatory
+term of the variances of the Bessel process and of the harmonic ensemble in M. Levi, J. Marzo and
+J. Ortega-Cerdà, *Linear statistics of determinantal point processes and norm representations*.
 
-## Implementation notes
+## Main results
+
+* `tendsto_integral_mul_cos`: the lemma.
+* `map_dist_absolutelyContinuous`: the distance of `ℝ^d × ℝ^d` satisfies its hypothesis.
 
 The positive and the negative parts of `F` are treated separately: the image under `δ` of the
 finite measure `F^± μ` has a density, and the Riemann-Lebesgue lemma of Mathlib applies to it.
@@ -103,52 +109,13 @@ theorem tendsto_integral_mul_cos {X ι : Type*} [MeasurableSpace X] {μ : Measur
   dsimp only [Pi.neg_apply]
   rw [← sub_mul, ENNReal.toReal_ofReal', ENNReal.toReal_ofReal', max_zero_sub_max_neg_zero_eq_self]
 
-/-- A null set of radii gives a null set of `ℝ^d`: polar coordinates. -/
-private lemma volume_preimage_norm_eq_zero {d : ℕ} (hd : 1 ≤ d) {T : Set ℝ}
-    (hT : MeasurableSet T) (h0 : volume T = 0) :
-    volume ((fun x : EuclideanSpace ℝ (Fin d) ↦ ‖x‖) ⁻¹' T) = 0 := by
-  have : Nonempty (Fin d) := ⟨⟨0, hd⟩⟩
-  have hn : ∀ n : ℕ, volume ((fun x : EuclideanSpace ℝ (Fin d) ↦ ‖x‖) ⁻¹' (T ∩ Iio (n : ℝ)))
-      = 0 := by
-    intro n
-    set A := (fun x : EuclideanSpace ℝ (Fin d) ↦ ‖x‖) ⁻¹' (T ∩ Iio (n : ℝ))
-    have hAm : MeasurableSet A := measurable_norm (hT.inter measurableSet_Iio)
-    have hAt : volume A ≠ ∞ := by
-      refine measure_ne_top_of_subset (fun x hx ↦ ?_)
-        (measure_ball_lt_top (μ := volume) (x := (0 : EuclideanSpace ℝ (Fin d)))
-          (r := (n : ℝ))).ne
-      rw [mem_ball_zero_iff]
-      exact (show ‖x‖ ∈ T ∩ Iio (n : ℝ) from hx).2
-    have h := integral_fun_norm_addHaar (volume : Measure (EuclideanSpace ℝ (Fin d)))
-      ((T ∩ Iio (n : ℝ)).indicator (1 : ℝ → ℝ))
-    have h1 : ∫ x : EuclideanSpace ℝ (Fin d), (T ∩ Iio (n : ℝ)).indicator (1 : ℝ → ℝ) ‖x‖ =
-        volume.real A := integral_indicator_one hAm
-    have h2 : ∫ y in Ioi (0 : ℝ), y ^ (Module.finrank ℝ (EuclideanSpace ℝ (Fin d)) - 1) •
-        (T ∩ Iio (n : ℝ)).indicator (1 : ℝ → ℝ) y = 0 := by
-      refine integral_eq_zero_of_ae (ae_restrict_of_ae ?_)
-      filter_upwards [measure_eq_zero_iff_ae_notMem.1 h0] with y hy
-      rw [indicator_of_notMem (fun hm : y ∈ T ∩ Iio (n : ℝ) ↦ hy hm.1), smul_zero, Pi.zero_apply]
-    rw [h1, h2, smul_zero, smul_zero] at h
-    exact (measureReal_eq_zero_iff hAt).1 h
-  refine measure_mono_null (fun x hx ↦ ?_) (measure_iUnion_null hn)
-  obtain ⟨n, hn⟩ := exists_nat_gt ‖x‖
-  exact mem_iUnion.2 ⟨n, hx, hn⟩
-
 /-- The image of the Lebesgue measure of `ℝ^d × ℝ^d` under the distance is absolutely continuous. -/
 theorem map_dist_absolutelyContinuous {d : ℕ} (hd : 1 ≤ d) :
     ((volume : Measure (EuclideanSpace ℝ (Fin d))).prod volume).map (fun p ↦ dist p.1 p.2) ≪
       volume := by
-  refine Measure.AbsolutelyContinuous.mk fun S hS h0 ↦ ?_
-  have hm : Measurable fun p : EuclideanSpace ℝ (Fin d) × EuclideanSpace ℝ (Fin d) ↦
-      dist p.1 p.2 := by fun_prop
-  rw [Measure.map_apply hm hS, Measure.prod_apply (hm hS)]
-  refine lintegral_eq_zero_of_ae_eq_zero (ae_of_all _ fun x ↦ ?_)
-  have e : Prod.mk x ⁻¹' ((fun p : EuclideanSpace ℝ (Fin d) × EuclideanSpace ℝ (Fin d) ↦
-      dist p.1 p.2) ⁻¹' S) = (fun y ↦ -x + y) ⁻¹' ((fun z ↦ ‖z‖) ⁻¹' S) := by
-    ext y
-    simp only [mem_preimage, dist_eq_norm']
-    rw [neg_add_eq_sub]
-  dsimp only
-  rw [e, measure_preimage_add, volume_preimage_norm_eq_zero hd hS h0, Pi.zero_apply]
+  have : Nonempty (Fin d) := ⟨⟨0, hd⟩⟩
+  simp only [dist_eq_norm]
+  exact ((TauCeti.quasiMeasurePreserving_norm (μ := volume)).comp
+    (quasiMeasurePreserving_sub volume volume)).absolutelyContinuous
 
 end LinearStatistics

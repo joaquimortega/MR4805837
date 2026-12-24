@@ -8,24 +8,32 @@ module
 public import LinearStatistics.Defs
 import LinearStatistics.EssentialBoundary
 import TauCeti.Analysis.BoundedVariation.Convolution
+import TauCeti.Analysis.Calculus.Gradient
 import TauCeti.MeasureTheory.Function.Lp.ApproximateIdentity.Basic
 import TauCeti.MeasureTheory.Function.Lp.Dual
 
 /-!
 # Regularization in Euclidean spaces
 
-The convolution `f_ε = f ⋆ φ_ε` with a smooth bump does not increase the energies. This replaces the
-density theorems that the paper quotes, (8).
+The weak gradient and the total variation of `LinearStatistics.Defs`, and the regularizations
+`f_n = φ_n ⋆ f` with smooth bumps `φ_n` of radius `1/(n+1)`. The regularization does not increase
+the energies `∫ |∇f|^p`, the total variation and the double integrals with a radial weight, and the
+energies are lower semicontinuous along it. This replaces the density theorems that M. Levi,
+J. Marzo and J. Ortega-Cerdà quote in (8) of *Linear statistics of determinantal point processes
+and norm representations* (see item 2.2 of `NOTEBOOK.md`).
 
-## Implementation notes
+## Main results
 
-* SIMPLIFICATION: the limit `∫ |∇f_n| → [f]_{BV}` comes from Tau Ceti. With it, the inequality
-  `∫ |∇f| ≤ [f]_{BV}` of `IsWeakGradient.totalVar_eq` is Fatou's lemma, as `∇f_n → ∇f` a.e.; no
-  approximation of `∇f / |∇f|` by test fields is needed.
-* SIMPLIFICATION: `lintegral_gradient_regularize_le_totalVar` and
-  `tendsto_lintegral_regularize_sub` are lemmas of Tau Ceti.
-* The hypothesis `hf` of `lintegral_gradient_regularize_le` is redundant: if `f` has no weak
-  gradient the right-hand side is `∞`, and a weak gradient contains the local integrability of `f`.
+* `IsWeakGradient.ae_eq`, `IsWeakGradient.gradEnergy_eq`, `IsWeakGradient.totalVar_eq`: weak
+  gradients are unique, and they compute the energy and the total variation.
+* `lintegral_gradient_regularize_le`, `interaction_regularize_le`: the regularization does not
+  increase the energy and the double integral.
+* `gradEnergy_le_liminf_regularize`, `totalVar_le_liminf_regularize`,
+  `interaction_le_liminf_regularize`: lower semicontinuity along the regularizations.
+
+The gradient of `f_n` is the regularization of the weak gradient, and Jensen's inequality gives the
+bound for the energy. For `p > 1` the lower semicontinuity follows from the weak compactness of
+bounded sets of `L^p`; for the total variation it is in Tau Ceti.
 -/
 
 @[expose] public noncomputable section
@@ -75,8 +83,8 @@ theorem ae_tendsto_regularize {f : E → ℝ} (hf : LocallyIntegrable f) :
 /-- The regularizations converge in `L¹` of every compact set. -/
 theorem tendsto_lintegral_regularize_sub {f : E → ℝ} (hf : LocallyIntegrable f) {K : Set E}
     (hK : IsCompact K) :
-    Tendsto (fun n ↦ ∫⁻ x in K, ‖regularize f n x - f x‖ₑ) atTop (𝓝 0) := by
-  exact TauCeti.tendsto_setLIntegral_enorm_normed_convolution_sub tendsto_rOut_bump hf hK
+    Tendsto (fun n ↦ ∫⁻ x in K, ‖regularize f n x - f x‖ₑ) atTop (𝓝 0) :=
+  TauCeti.tendsto_setLIntegral_enorm_normed_convolution_sub tendsto_rOut_bump hf hK
 
 omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
 private lemma divergence_eq_sum {ι : Type*} [Fintype ι] (b : OrthonormalBasis ι ℝ E)
@@ -99,8 +107,7 @@ private lemma hasCompactSupport_divergence {φ : E → E} (hc : HasCompactSuppor
 /-- For a smooth function the weak gradient is the gradient. -/
 theorem isWeakGradient_gradient {F : E → ℝ} (hF : ContDiff ℝ 1 F) :
     IsWeakGradient F (gradient F) := by
-  have hg : Continuous (gradient F) :=
-    (InnerProductSpace.toDual ℝ E).symm.continuous.comp (hF.continuous_fderiv one_ne_zero)
+  have hg : Continuous (gradient F) := hF.continuous_gradient one_ne_zero
   refine ⟨hF.continuous.locallyIntegrable, hg.locallyIntegrable, fun φ hφ hc ↦ ?_⟩
   set b := stdOrthonormalBasis ℝ E
   have hφ1 : ContDiff ℝ 1 φ := hφ.of_le (by exact_mod_cast le_top)
@@ -170,15 +177,11 @@ theorem IsWeakGradient.gradEnergy_eq {f : E → ℝ} {G : E → E} (h : IsWeakGr
   refine le_antisymm (iInf₂_le G h) (le_iInf₂ fun G' h' ↦ le_of_eq ?_)
   exact lintegral_congr_ae ((h.ae_eq h').fun_comp fun v ↦ ‖v‖ₑ ^ p)
 
-omit [MeasurableSpace E] [BorelSpace E] in
-private lemma norm_gradient_eq (F : E → ℝ) (x : E) : ‖gradient F x‖ₑ = ‖fderiv ℝ F x‖ₑ := by
-  rw [← ofReal_norm, ← ofReal_norm, gradient, LinearIsometryEquiv.norm_map]
-
 /-- The integrals `∫ |∇f_n|` tend to the total variation. -/
 private lemma tendsto_lintegral_enorm_gradient_regularize {f : E → ℝ} (hf : LocallyIntegrable f) :
     Tendsto (fun n ↦ ∫⁻ x, ‖gradient (regularize f n) x‖ₑ) atTop (𝓝 (totalVar f)) := by
   rw [totalVar_eq_totalVariationOn]
-  simp_rw [norm_gradient_eq]
+  simp_rw [← ofReal_norm, TauCeti.norm_gradient_eq_norm_fderiv, ofReal_norm]
   exact TauCeti.tendsto_lintegral_enorm_fderiv_normed_convolution tendsto_rOut_bump hf
 
 /-- **Jensen's inequality** for a weight of integral one. -/
@@ -186,21 +189,10 @@ private lemma rpow_lintegral_mul_le {α : Type*} [MeasurableSpace α] {μ : Meas
     {w g : α → ℝ≥0∞} (hw : Measurable w) (hg : AEMeasurable g μ) (h1 : ∫⁻ x, w x ∂μ = 1)
     {p : ℝ} (hp : 1 ≤ p) :
     (∫⁻ x, w x * g x ∂μ) ^ p ≤ ∫⁻ x, w x * g x ^ p ∂μ := by
-  rcases hp.eq_or_lt with rfl | hp
-  · simp
-  have hp0 : 0 < p := zero_lt_one.trans hp
-  have hν : IsProbabilityMeasure (μ.withDensity w) := ⟨by
-    rw [withDensity_apply _ .univ, Measure.restrict_univ, h1]⟩
-  have hg' : AEMeasurable g (μ.withDensity w) :=
-    hg.mono_ac (withDensity_absolutelyContinuous _ _)
-  have h := ENNReal.lintegral_mul_le_Lp_mul_Lq (μ.withDensity w)
-    (Real.HolderConjugate.conjExponent hp) hg' (aemeasurable_const (b := (1 : ℝ≥0∞)))
-  simp only [Pi.mul_apply, mul_one, ENNReal.one_rpow, lintegral_const, measure_univ] at h
-  rw [lintegral_withDensity_eq_lintegral_mul₀ hw.aemeasurable hg,
+  have h := TauCeti.rpow_lintegral_le_measure_univ_rpow_mul (μ := μ.withDensity w) (u := g) hp
+  rwa [withDensity_apply _ .univ, Measure.restrict_univ, h1, ENNReal.one_rpow, one_mul,
+    lintegral_withDensity_eq_lintegral_mul₀ hw.aemeasurable hg,
     lintegral_withDensity_eq_lintegral_mul₀ hw.aemeasurable (hg.pow_const p)] at h
-  refine (ENNReal.rpow_le_rpow h hp0.le).trans_eq ?_
-  rw [← ENNReal.rpow_mul, one_div_mul_cancel hp0.ne', ENNReal.rpow_one]
-  rfl
 
 /-- The weight `φ_n` of the regularization. -/
 private lemma lintegral_enorm_normed_bump (n : ℕ) :
@@ -288,9 +280,7 @@ theorem IsWeakGradient.totalVar_eq {f : E → ℝ} {G : E → E} (h : IsWeakGrad
       exact this.mono fun x hx ↦
         hx.congr fun n ↦ (gradient_regularize h.locallyIntegrable h n x).symm
     have hmeas (n : ℕ) : Measurable fun x ↦ ‖gradient (regularize f n) x‖ₑ :=
-      ((InnerProductSpace.toDual ℝ E).symm.continuous.comp
-        ((contDiff_regularize h.locallyIntegrable n).continuous_fderiv
-          (by simp))).eNorm.measurable
+      ((contDiff_regularize h.locallyIntegrable n).continuous_gradient (by simp)).eNorm.measurable
     calc ∫⁻ x, ‖G x‖ₑ
         = ∫⁻ x, liminf (fun n ↦ ‖gradient (regularize f n) x‖ₑ) atTop :=
           lintegral_congr_ae (hlim.mono fun x hx ↦ hx.eNorm.liminf_eq.symm)
@@ -300,8 +290,7 @@ theorem IsWeakGradient.totalVar_eq {f : E → ℝ} {G : E → E} (h : IsWeakGrad
         exact (tendsto_lintegral_enorm_gradient_regularize h.locallyIntegrable).liminf_eq
 
 /-- The regularization does not increase the energy. -/
-theorem lintegral_gradient_regularize_le {f : E → ℝ} (hf : LocallyIntegrable f) {p : ℝ}
-    (hp : 1 ≤ p) (n : ℕ) :
+theorem lintegral_gradient_regularize_le {f : E → ℝ} {p : ℝ} (hp : 1 ≤ p) (n : ℕ) :
     ∫⁻ x, ‖gradient (regularize f n) x‖ₑ ^ p ≤ gradEnergy p f := by
   refine le_iInf₂ fun G hG ↦ ?_
   obtain ⟨G', hG', hae, h'⟩ := hG.exists_stronglyMeasurable
@@ -317,7 +306,7 @@ theorem lintegral_gradient_regularize_le {f : E → ℝ} (hf : LocallyIntegrable
       (rpow_lintegral_mul_le hw (show AEMeasurable (fun z ↦ ‖G' (x - z)‖ₑ) volume from
         (hGm.comp measurable_prodMk_left).aemeasurable)
         (lintegral_enorm_normed_bump n) hp)
-    rw [gradient_regularize hf h' n x]
+    rw [gradient_regularize h'.locallyIntegrable h' n x]
     refine (eNorm_integral_le_lintegral_eNorm _).trans_eq (lintegral_congr fun z ↦ ?_)
     rw [eNorm_smul]
   refine (lintegral_mono hpt).trans_eq ?_
@@ -341,10 +330,10 @@ theorem lintegral_gradient_regularize_le_totalVar {f : E → ℝ} (hf : LocallyI
   exact (bump E n).totalVariationOn_normed_convolution_le (hf.locallyIntegrableOn _)
     fun _ _ ↦ subset_univ _
 
-/-- Lower semicontinuity of the total variation. -/
+/-- Lower semicontinuity of the total variation along the regularizations. -/
 theorem totalVar_le_liminf_regularize {f : E → ℝ} (hf : LocallyIntegrable f) :
-    totalVar f ≤ liminf (fun n ↦ ∫⁻ x, ‖gradient (regularize f n) x‖ₑ) atTop := by
-  exact (tendsto_lintegral_enorm_gradient_regularize hf).liminf_eq.ge
+    totalVar f ≤ liminf (fun n ↦ ∫⁻ x, ‖gradient (regularize f n) x‖ₑ) atTop :=
+  (tendsto_lintegral_enorm_gradient_regularize hf).liminf_eq.ge
 
 /-- Lower semicontinuity of the energy, for `p > 1`. -/
 theorem gradEnergy_le_liminf_regularize {f : E → ℝ} (hf : LocallyIntegrable f) {p : ℝ}
@@ -373,10 +362,7 @@ theorem gradEnergy_le_liminf_regularize {f : E → ℝ} (hf : LocallyIntegrable 
   have hC : (C : ℝ≥0∞) = c ^ (1 / p) :=
     ENNReal.coe_toNNReal (ENNReal.rpow_ne_top_of_nonneg (by positivity) hctop)
   have hu (k : ℕ) : eLpNorm (gradient (regularize f (ns k))) P volume ≤ C := by
-    have hgc : Continuous (gradient (regularize f (ns k))) :=
-      (InnerProductSpace.toDual ℝ E).symm.continuous.comp
-        ((hF (ns k)).continuous_fderiv one_ne_zero)
-    rw [heL _ hgc.aestronglyMeasurable, hC]
+    rw [heL _ ((hF (ns k)).continuous_gradient one_ne_zero).aestronglyMeasurable, hC]
     exact ENNReal.rpow_le_rpow (hle k).le (by positivity)
   obtain ⟨H, hH, hHC, σ, hσ, hlim⟩ :=
     MeasureTheory.Lp.exists_strictMono_tendsto_integral_inner_of_eLpNorm_le
@@ -425,11 +411,26 @@ theorem gradEnergy_le_liminf_regularize {f : E → ℝ} (hf : LocallyIntegrable 
   rw [heL _ hH.aestronglyMeasurable, hC] at h5
   exact (ENNReal.rpow_le_rpow_iff (by positivity : (0 : ℝ) < 1 / p)).1 h5
 
-/-- The interaction with a radial weight only depends on the a.e. class of the function. -/
-private lemma interaction_congr {f f' : E → ℝ} (h : f =ᵐ[volume] f') (p : ℝ)
-    (ϱ : E → E → ℝ≥0∞) : interaction p ϱ f = interaction p ϱ f' := by
+/-- The double integral only depends on the a.e. class of the function. -/
+theorem interaction_congr_ae (p : ℝ) (ϱ : E → E → ℝ≥0∞) {f f' : E → ℝ}
+    (h : f =ᵐ[volume] f') : interaction p ϱ f = interaction p ϱ f' := by
   refine lintegral_congr_ae (h.mono fun x hx ↦ lintegral_congr_ae (h.mono fun y hy ↦ ?_))
   simp only [hx, hy]
+
+/-- The weight `g(|x - y|) / |x - y|^p` of the double integral with a radial function `g`. -/
+private def radialWeight (p : ℝ) (g : ℝ → ℝ≥0∞) (x y : E) : ℝ≥0∞ :=
+  (edist x y ^ p)⁻¹ * g (dist x y)
+
+omit [InnerProductSpace ℝ E] [FiniteDimensional ℝ E] in
+private lemma measurable_radialWeight [SecondCountableTopology E] (p : ℝ) {g : ℝ → ℝ≥0∞}
+    (hg : Measurable g) : Measurable (Function.uncurry (radialWeight (E := E) p g)) :=
+  ((measurable_fst.edist measurable_snd).pow_const p).inv.mul
+    (hg.comp (measurable_fst.dist measurable_snd))
+
+private lemma interaction_eq_radialWeight (p : ℝ) (g : ℝ → ℝ≥0∞) (u : E → ℝ) :
+    interaction p (fun x y ↦ g (dist x y)) u =
+      ∫⁻ x, ∫⁻ y, ‖u x - u y‖ₑ ^ p * radialWeight p g x y := by
+  simp only [interaction, radialWeight, div_eq_mul_inv, mul_assoc]
 
 private lemma regularize_congr {f f' : E → ℝ} (h : f =ᵐ[volume] f') (n : ℕ) :
     regularize f n = regularize f' n := by
@@ -453,28 +454,23 @@ theorem interaction_regularize_le {f : E → ℝ} (hf : LocallyIntegrable f) {p 
     obtain ⟨U, hU, hi⟩ := hf x
     exact ⟨U, hU, hi.congr_fun_ae (ae_restrict_of_ae hae)⟩
   have hfm : Measurable f' := hm.stronglyMeasurable_mk.measurable
-  rw [regularize_congr hae, interaction_congr hae]
+  rw [regularize_congr hae, interaction_congr_ae p _ hae]
   have hp0 : 0 ≤ p := zero_le_one.trans hp
   set w : E → ℝ≥0∞ := fun z ↦ ‖(bump E n).normed volume z‖ₑ
   have hw : Measurable w := measurable_enorm_normed_bump n
-  set c : E → E → ℝ≥0∞ := fun x y ↦ (edist x y ^ p)⁻¹ * g (dist x y) with hc
-  have hcm : Measurable (Function.uncurry c) := by
-    refine Measurable.mul ?_ (hg.comp (measurable_fst.dist measurable_snd))
-    exact ((measurable_fst.edist measurable_snd).pow_const p).inv
+  set c : E → E → ℝ≥0∞ := radialWeight p g with hc
+  have hcm : Measurable (Function.uncurry c) := measurable_radialWeight p hg
   set F : E → E → ℝ≥0∞ := fun x y ↦ ‖f' x - f' y‖ₑ ^ p * c x y with hF
   have hFm : Measurable (Function.uncurry F) :=
     (((hfm.comp measurable_fst).sub (hfm.comp measurable_snd)).eNorm.pow_const p).mul hcm
-  have hint (u : E → ℝ) : interaction p (fun x y ↦ g (dist x y)) u =
-      ∫⁻ x, ∫⁻ y, ‖u x - u y‖ₑ ^ p * c x y := by
-    simp only [interaction, hc, div_eq_mul_inv, mul_assoc]
-  rw [hint, hint]
+  rw [interaction_eq_radialWeight, interaction_eq_radialWeight, ← hc]
   have hex (x : E) : Integrable fun z ↦ (bump E n).normed volume z * f' (x - z) := by
     have h : ConvolutionExistsAt ((bump E n).normed volume) f' x (lsmul ℝ ℝ) volume :=
       (bump E n).hasCompactSupport_normed.convolutionExists_left _
         (bump E n).continuous_normed hf' x
     exact h.integrable
   have htrans (x y z : E) : F (x - z) (y - z) = ‖f' (x - z) - f' (y - z)‖ₑ ^ p * c x y := by
-    simp only [hF, hc, edist_sub_right, dist_sub_right]
+    simp only [hF, hc, radialWeight, edist_sub_right, dist_sub_right]
   have hpt (x y : E) : ‖regularize f' n x - regularize f' n y‖ₑ ^ p * c x y ≤
       ∫⁻ z, w z * F (x - z) (y - z) := by
     have hdm : Measurable fun z ↦ ‖f' (x - z) - f' (y - z)‖ₑ :=
@@ -522,21 +518,15 @@ theorem interaction_le_liminf_regularize {f : E → ℝ} (hf : LocallyIntegrable
     {g : ℝ → ℝ≥0∞} (hg : Measurable g) :
     interaction p (fun x y ↦ g (dist x y)) f ≤
       liminf (fun n ↦ interaction p (fun x y ↦ g (dist x y)) (regularize f n)) atTop := by
-  set c : E → E → ℝ≥0∞ := fun x y ↦ (edist x y ^ p)⁻¹ * g (dist x y) with hc
-  have hcm : Measurable (Function.uncurry c) := by
-    refine Measurable.mul ?_ (hg.comp (measurable_fst.dist measurable_snd))
-    exact ((measurable_fst.edist measurable_snd).pow_const p).inv
-  have hint (u : E → ℝ) : interaction p (fun x y ↦ g (dist x y)) u =
-      ∫⁻ x, ∫⁻ y, ‖u x - u y‖ₑ ^ p * c x y := by
-    simp only [interaction, hc, div_eq_mul_inv, mul_assoc]
-  simp_rw [hint]
+  set c : E → E → ℝ≥0∞ := radialWeight p g with hc
+  have hcm : Measurable (Function.uncurry c) := measurable_radialWeight p hg
+  simp_rw [interaction_eq_radialWeight, ← hc]
   have hr (n : ℕ) : Measurable (regularize f n) := (contDiff_regularize hf n).continuous.measurable
   have hlim := ae_tendsto_regularize hf
   generalize regularize f = u at hr hlim ⊢
   set F : ℕ → E → E → ℝ≥0∞ := fun n x y ↦ ‖u n x - u n y‖ₑ ^ p * c x y
-  have hFm (n : ℕ) : Measurable (Function.uncurry (F n)) := by
-    exact ((((hr n).comp measurable_fst).sub
-      ((hr n).comp measurable_snd)).eNorm.pow_const p).mul hcm
+  have hFm (n : ℕ) : Measurable (Function.uncurry (F n)) :=
+    ((((hr n).comp measurable_fst).sub ((hr n).comp measurable_snd)).eNorm.pow_const p).mul hcm
   have hpt : ∀ᵐ x, ∀ᵐ y, ‖f x - f y‖ₑ ^ p * c x y ≤ liminf (fun n ↦ F n x y) atTop := by
     filter_upwards [hlim] with x hx
     filter_upwards [hlim] with y hy
