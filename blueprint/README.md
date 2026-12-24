@@ -22,6 +22,7 @@ One file per group of modules; the Lean statements are in `LinearStatistics/<Mod
 | M17_CentralLimit | `CentralLimit` | Soshnikov's theorem, quoted in the paper | M09 |
 | M18_SmoothHarmonic | `SmoothHarmonic` | Theorem 2.2 | M13 (`RiemannLebesgue`), M14, M16, M17 |
 | M19_Discrepancy | `Discrepancy` | Proposition 2.1 | `BeurlingLandau/` |
+| (no document) | `ManifoldDefs`, `ManifoldElementary` | Propositions 2.1 and 2.14 with definitions that use only Mathlib | M16, M19 |
 
 ## Notation
 `ω_d` = `sphereArea d` = `H^d(𝕊^d)`; `K_{d,p}` = `bbmConst d p`; `σ` = `normSphereMeasure d` (normalized); `θ = d(x,y)` = `geoDist x y ∈ [0,π]`; the metric of `Sph d` in Mathlib is the chordal one, `dist x y = 2 sin(θ/2)`.

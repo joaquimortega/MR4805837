@@ -23,3 +23,30 @@ The method and the orders of growth of the paper are right. The constants of The
 16. **Pages 14 to 17, the seminorm of Theorem 2.2.** Several constants are missing in the proof. The seminorm is `|||f|||² = (1/π) (Γ(d+1)/2)^{1-1/d} (Γ(d/2+1)/Γ(d+1))² ∬ |f(x)-f(y)|² / (sin^{d+1}(θ/2) cos^{d-1}(θ/2))` (`harmonicSeminormSq`).
 17. **Misprints and small points.** Page 14: the last equality in the sum over the rings is `≤ 3`. Page 4: the limit of the finite Ginibre kernels has first intensity `1/π`, not one. Page 5: `W^{1,p}` should be contained in `L^p`. Pages 25 and 26: `B(x,δ)^c` should be `B(x,1)` in the comparison of `ϱ_n` with `h_n`. Page 31: `|K_N(z,w)|²` and `ϱ_{p,N}(z,w)`. Page 11: `ML ϱ_{p,L}`. Page 14: `Var(n_A)` for a smooth statistic. Page 23: "we to be"; the order of the smooth statistics is `L^{d-1}`, not `L^{d+1}`. Page 29: `H¹(𝕊^d)`, and (ii) follows only together with (i).
 18. **Page 32, proof of Theorem 2.13.** The bound of `ϱ_L` is `1/(t^d log L)`, not `1/(t^d L log L)`. The Riemann–Lebesgue lemma does not apply to `cos(2πLt)/t` on `(1/L, δ)`; an integration by parts does.
+
+## 2. What is proved in another way, and why
+
+1. **Bourgain–Brezis–Mironescu and Dávila in `ℝ^d`** (`tendsto_interaction`, `tendsto_interaction_one`), quoted in the paper. We prove them with the scheme of Proposition 2.15: an upper bound with the exact constant for smooth functions (Jensen, Fubini, polar coordinates), Fatou's lemma for the lower bound, and the regularization `f ⋆ φ_ε`, which does not increase the double integral.
+2. **The density theorems** quoted in (8) are not used. The limit `∫|∇f_ε| → [f]_{BV}` is in Tau Ceti.
+3. **Theorem 2.9** (`tendsto_interaction_asympRadial`). Near the diagonal `ϱ_n` is replaced by the radial function `h_n 1_{r<δ}`, and item 1 is applied to it. No limits in `n` and `j` are interchanged (item 1.6), and `Ω` need not be open.
+4. **Proposition 2.15** (`tendsto_sphereInteraction`). The Jacobians of the changes of variables are replaced by the invariance of the Haar measure of `O(d+1)`: the pair `(g e₀, g(cos r e₀ + sin r e₁))`, with `g` a random rotation, is uniform among the pairs at distance `r`. The regularization is the one of item 1.15.
+5. **The theorem of De Giorgi and Federer**, `[χ_A]_{BV} = H^{d-1}(∂_* A)`. In `ℝ^d` it comes from Tau Ceti (`perimeter_eq_euclideanHausdorffMeasure`). On the sphere it is transferred with the stereographic projection and the weighted perimeter (`spherePerimeter_eq_euclideanHausdorffMeasure`).
+6. **Formula (17)**, the asymptotic of the Jacobi polynomials, quoted from Szegő's book (`exists_abs_norm_harmonicKernel_sq_sub_le`). The amplitude of the solution of the differential equation is determined by the integral of its square, not by the value at a point.
+7. **The asymptotic of `J_{d/2}`** (`exists_norm_besselJ_sub_le`) is proved with the differential equation of `√r J_ν(r)`, the asymptotic of `J₀` and the recurrence `ν → ν + 1`.
+8. **Theorem 2.2** (`tendsto_evariance_harmonicEnsemble`). The bound `|K_L|² sin^{d+1}(θ/2) cos^{d-1}(θ/2) ≤ C L^{d-1}` holds for all the points, so dominated convergence and the Riemann–Lebesgue lemma give the limit without a decomposition of the domain. The same is true for Proposition 2.12. When the seminorm is infinite the domain or the quotient is truncated (item 1.8).
+9. **The central limit theorem**, quoted in the paper from Soshnikov (`tendsto_integral_exp_linStat`). The characteristic function of the linear statistic is a determinant, and Jacobi's formula gives `|E exp(is(X - EX)) - exp(-s²V/2)| ≤ exp(M|s|³V) - 1`, where `V` is the variance and `|f| ≤ M`. This is enough when the variance has a limit and `f` is divided by a factor that tends to infinity.
+10. **Lemma 2.16** (`tendsto_sphericalMass_one`, `tendsto_sphericalMass_two`) and **Lemmas 2.17 and 2.18** follow the paper. In Lemma 2.18 the comparison of the two kernels holds for each `y`, and the tail in (a) is bounded with the projection property, without Gaussian integrals.
+11. **Proposition 2.14** (`exists_lintegral_mul_kernel_le`) is proved for a measure and a distance with midpoints. On a manifold the midpoints come from the Riemannian distance.
+12. **Proposition 2.1** (`ae_tendsto_discrepancy`). In the concentration inequality we take deviations `ηN`; then the variance only has to be at most `N`, and it can be `0`.
+13. **Quoted facts on the harmonic ensemble**: the reproducing kernel (4) and the bounds (18) come from the formalization of C. Beltrán, J. Marzo, J. Ortega-Cerdà, *Energy and discrepancy of rotationally invariant determinantal point processes in high dimensional spheres*, copied in `HarmonicEnsemble/`; the local Weyl law on a manifold comes from the one of J. Ortega-Cerdà, B. Pridhnani, *Beurling–Landau's density on compact manifolds*, copied in `BeurlingLandau/`.
+
+## 3. What is not needed
+
+1. In Theorem 2.9: that `Ω` is open.
+2. In Proposition 2.14: that the injectivity radius is positive. A lower bound for the volume of the balls is enough.
+3. In Theorem 2.5 and the other results with `[f]_{BV}` or `∫|∇f|^p`: that these quantities are finite. The limits are in `[0, ∞]`, and the variance divided by its order tends to `∞` when they are infinite.
+
+## 4. What is assumed, and what is not formalized
+
+1. **Assumed**: nothing. For the infinite Ginibre and Bessel ensembles the theorems are about any point process on any probability space that is determinantal with the given kernel (`TauCeti.IsDeterminantal`).
+2. **Not formalized**: the results of other authors that the introduction only mentions; the existence of the infinite processes, which the paper takes from the general theory.
