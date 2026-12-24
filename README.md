@@ -70,7 +70,7 @@ A corrected version of the paper is [`fixed/linear_statistics_fixed.pdf`](fixed/
 
 ## Building
 
-Lean `v4.37.0-rc2`, Mathlib `a7bad5ae`, [Tau Ceti](https://github.com/TauCetiProject/TauCeti) `b1f62893` (functions of bounded variation and sets of finite perimeter, determinantal point processes, Riemannian manifolds), and the library `AnalysisToolkit` `v0.4.0` ([`joaquimortega/AnalysisToolkit`](https://github.com/joaquimortega/AnalysisToolkit), which fixes the versions of the other two).
+Lean `v4.37.0-rc2`, Mathlib `a7bad5ae`, [Tau Ceti](https://github.com/TauCetiProject/TauCeti) `b1f62893` (functions of bounded variation and sets of finite perimeter, determinantal point processes, Riemannian manifolds), and the library `AnalysisToolkit` `v0.4.0` ([`joaquimortega/AnalysisToolkit`](https://github.com/joaquimortega/AnalysisToolkit), which fixes the versions of the other two). This library is private at present, so the project can be built only with access to it; `LinearStatisticsChallenge.lean` needs only Mathlib.
 
 ```sh
 lake exe cache get
