@@ -19,6 +19,8 @@ public import LinearStatistics.RiemannLebesgue
 public import LinearStatistics.RoughHarmonic
 public import LinearStatistics.SmoothHarmonic
 public import LinearStatistics.SphereBoundary
+public import LinearStatistics.SphereBoundary.PullBack
+public import LinearStatistics.SphereBoundary.Stereo
 public import LinearStatistics.SphereCalculus
 public import LinearStatistics.SphereGeometry
 public import LinearStatistics.SphericalEnsemble
