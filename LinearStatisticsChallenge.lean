@@ -1627,7 +1627,7 @@ theorem sphereInteraction_one_le (hd : 1 ≤ d) {f : Sph d → ℝ}
       ENNReal.ofReal (bbmConst d 1) * sphereMass d ϱ * sphereTotalVar f := by
   sorry
 
-variable {ι : Type*} {l : Filter ι} [l.IsCountablyGenerated] {ϱ : ι → ℝ → ℝ≥0∞}
+variable {ι : Type*} {l : Filter ι} {ϱ : ι → ℝ → ℝ≥0∞}
 
 /-- **Theorem 2.4**, `1 < p < ∞`; the limit is `∞` if `f` is not in `W^{1,p}`. The paper assumes
 that `f ∈ L^p`. -/
@@ -1824,7 +1824,7 @@ theorem norm_sphericalKernel_sq (N : ℕ) (x y : Sph 2) :
   sorry
 
 /-- The kernel of the spherical ensemble is a projection kernel. -/
-theorem isProjectionKernel_sphericalKernel {N : ℕ} (hN : 1 ≤ N) :
+theorem isProjectionKernel_sphericalKernel (N : ℕ) :
     IsProjectionKernel (normSphereMeasure 2) (sphericalKernel N) := by
   sorry
 
