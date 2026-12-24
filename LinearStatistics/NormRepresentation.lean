@@ -102,7 +102,7 @@ theorem tendsto_interaction_one_of_weak [l.IsCountablyGenerated] {f : E → ℝ}
 /-- **Theorem 2.9**, `1 < p < ∞`: asymptotically radial `p`-mollifiers in an open neighbourhood `Ω`
 of the support of `f`. The limit is `∞` if `f` is not in `W^{1,p}`. -/
 theorem tendsto_interaction_asympRadial [l.IsCountablyGenerated] {p : ℝ} (hp : 1 < p) {f : E → ℝ}
-    (hf : MemLp f (ENNReal.ofReal p)) (hc : HasCompactSupport f) {Ω : Set E} (hΩ : IsOpen Ω)
+    (hf : MemLp f (ENNReal.ofReal p)) (hc : HasCompactSupport f) {Ω : Set E}
     (hs : tsupport f ⊆ Ω) {ϱ : ι → E → E → ℝ≥0∞} (hϱ : IsAsympRadialMollifier l p Ω ϱ) :
     Tendsto (fun i ↦ interaction p (ϱ i) f) l
       (𝓝 (ENNReal.ofReal (bbmConst (Module.finrank ℝ E) p) * gradEnergy p f)) := by
@@ -110,7 +110,7 @@ theorem tendsto_interaction_asympRadial [l.IsCountablyGenerated] {p : ℝ} (hp :
 
 /-- **Theorem 2.9**, `p = 1`: the limit is `K_d [f]_{BV}`. -/
 theorem tendsto_interaction_one_asympRadial [l.IsCountablyGenerated] {f : E → ℝ}
-    (hf : Integrable f) (hc : HasCompactSupport f) {Ω : Set E} (hΩ : IsOpen Ω)
+    (hf : Integrable f) (hc : HasCompactSupport f) {Ω : Set E}
     (hs : tsupport f ⊆ Ω) {ϱ : ι → E → E → ℝ≥0∞} (hϱ : IsAsympRadialMollifier l 1 Ω ϱ) :
     Tendsto (fun i ↦ interaction 1 (ϱ i) f) l
       (𝓝 (ENNReal.ofReal (bbmConst (Module.finrank ℝ E) 1) * totalVar f)) := by
@@ -119,7 +119,7 @@ theorem tendsto_interaction_one_asympRadial [l.IsCountablyGenerated] {f : E → 
 /-- **Theorem 2.9**, `p = 1` and `f ∈ W^{1,1}`: the limit is `K_d ∫ |∇f|`. -/
 theorem tendsto_interaction_one_asympRadial_of_isWeakGradient [l.IsCountablyGenerated] {f : E → ℝ}
     (hf : Integrable f) (hc : HasCompactSupport f) {G : E → E} (hG : IsWeakGradient f G)
-    {Ω : Set E} (hΩ : IsOpen Ω) (hs : tsupport f ⊆ Ω) {ϱ : ι → E → E → ℝ≥0∞}
+    {Ω : Set E} (hs : tsupport f ⊆ Ω) {ϱ : ι → E → E → ℝ≥0∞}
     (hϱ : IsAsympRadialMollifier l 1 Ω ϱ) :
     Tendsto (fun i ↦ interaction 1 (ϱ i) f) l
       (𝓝 (ENNReal.ofReal (bbmConst (Module.finrank ℝ E) 1) * gradEnergy 1 f)) := by

@@ -1,5 +1,5 @@
 # M09 Formula (2)
-* `evariance_linStat_dppMeasure`: AnalysisToolkit `integrable_norm_sub_sq` (finiteness), `memLp_linStat_dppMeasure`, `variance_linStat_dppMeasure`; `ofReal_variance`; Bochner integral to `lintegral` (Tonelli on `μ.prod μ`).
+* `evariance_linStat_dppMeasure`: proved in the scaffold.
 * `varianceForm_le`: `|a-b|²≤2a²+2b²`, `∫|K(x,y)|²dμ(y)=K(x,x)≤C`; the total is `½·4·C‖f‖²`.
 * `varianceForm_indicator`: the difference is `0` or `±1`.
 * `evariance_pointStat`. Let `ρ(x)=K(x,x).re∈[0,C]`, `Q(x,y)=ρ(x)ρ(y)-|K(x,y)|²≥0` (Cauchy–Schwarz for the projection kernel; AnalysisToolkit `intensityTwo`).

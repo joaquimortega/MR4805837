@@ -26,11 +26,26 @@ open ProbabilityTheory
 namespace LinearStatistics
 
 /-- Formula (2) for a process with `n` points. -/
-theorem evariance_linStat_dppMeasure {X : Type*} [MeasurableSpace X] {μ : Measure X} [SFinite μ]
-    {K : X → X → ℂ} {n : ℕ} (hK : IsProjectionKernel μ K) (hn : HasTrace μ K n) {f : X → ℝ}
-    (hf : Measurable f) (hf2 : Integrable (fun x ↦ (K x x).re * f x ^ 2) μ) :
+theorem evariance_linStat_dppMeasure {X : Type*} [MeasurableSpace X] {μ : Measure X}
+    [SigmaFinite μ] {K : X → X → ℂ} {n : ℕ} (hK : IsProjectionKernel μ K)
+    (hn : HasTrace μ K n) {f : X → ℝ} (hf : Measurable f)
+    (hf2 : Integrable (fun x ↦ (K x x).re * f x ^ 2) μ) :
     evariance (linStat f) (dppMeasure μ K n) = varianceForm μ K f := by
-  sorry
+  have := isProbabilityMeasure_dppMeasure hK hn
+  have hi := hK.integrable_norm_sub_sq hf.aestronglyMeasurable (by simpa using hf2)
+  have hi' : Integrable (fun p : X × X ↦ (f p.1 - f p.2) ^ 2 * ‖K p.1 p.2‖ ^ 2) (μ.prod μ) := by
+    simpa using hi
+  obtain ⟨h1, h2⟩ := variance_linStat_dppMeasure hK hn hf.aestronglyMeasurable hi'
+  have hKm : Measurable fun p : X × X ↦ K p.1 p.2 := hK.measurable
+  rw [← h1.ofReal_variance_eq, h2, ENNReal.ofReal_mul (by norm_num),
+    ofReal_integral_eq_lintegral_ofReal hi' (.of_forall fun p ↦ by positivity), varianceForm,
+    lintegral_prod _ (by fun_prop)]
+  congr 1
+  · rw [one_div, ENNReal.ofReal_inv_of_pos two_pos]; simp
+  · refine lintegral_congr fun x ↦ lintegral_congr fun y ↦ ?_
+    rw [ENNReal.ofReal_mul (sq_nonneg _), ← sq_abs, ENNReal.ofReal_pow (abs_nonneg _),
+      ENNReal.ofReal_pow (norm_nonneg _), ← Real.norm_eq_abs, ofReal_norm,
+      ofReal_norm]
 
 /-- The quadratic form of a projection kernel with bounded diagonal is bounded in `L²`. -/
 theorem varianceForm_le {X : Type*} [MeasurableSpace X] {μ : Measure X} [SFinite μ]

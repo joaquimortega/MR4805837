@@ -35,7 +35,7 @@ theorem norm_det_inner_exp_mul_sub_one_le {H : Type*} [NormedAddCommGroup H]
       Real.exp (4 * M * |t| ^ 3 * ∑ i, ‖A (φ i) - ∑ k, ⟪φ k, A (φ i)⟫_ℂ • φ k‖ ^ 2) - 1 := by
   sorry
 
-variable {X : Type*} [MeasurableSpace X] {μ : Measure X} [SFinite μ]
+variable {X : Type*} [MeasurableSpace X] {μ : Measure X} [SigmaFinite μ]
 
 /-- The characteristic function of the centred linear statistic of a bounded function:
 `|𝔼 e^{it (S - 𝔼 S)} e^{t² Var S / 2} - 1| ≤ exp (4 M |t|³ Var S) - 1` for `|t| M ≤ 1/2`. -/
