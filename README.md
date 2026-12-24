@@ -10,9 +10,9 @@ The formalization was directed by one of the authors (J. Ortega-Cerdà).
 
 For a determinantal process with projection kernel `K`, the variance of the linear statistic `∑ f(x_i)` is `½ ∬ |f(x) - f(y)|² |K(x, y)|²`. When the intensity `L` grows, `|K|²` divided by its order behaves as a mollifier of a norm representation of Bourgain–Brezis–Mironescu type, so the limit is a norm of `f`: `∫|∇f|²`, the total variation (a perimeter, if `f = χ_A`), or the seminorm of `H^{1/2}`.
 
-> **Theorem 2.2** (harmonic ensemble on `𝕊^d`). `Var(X_L f) / L^{d-1} → |||f|||²`, a seminorm equivalent to the one of `H^{1/2}(𝕊^d)`, and the statistic is asymptotically normal.
+> **Theorem 2.2** (harmonic ensemble on `𝕊^d`, `N = π_L` points). `Var(∑ f(x_i)) / N^{1-1/d} → |||f|||²`, a seminorm equivalent to the one of `H^{1/2}(𝕊^d)`, and the statistic is asymptotically normal if `d ≥ 2` and `f` is bounded.
 >
-> **Theorem 2.3.** `Var(n_A) / (L^{d-1} log L) → C_d H^{d-1}(∂_* A)` for every Borel set `A`.
+> **Theorem 2.3.** `Var(n_A) / (N^{1-1/d} log N) → C_d H^{d-1}(∂_* A)` for every Borel set `A ⊆ 𝕊^d`, `d ≥ 2` (for `d = 1`, with the total variation of `χ_A`).
 >
 > **Theorem 2.4.** Norm representation on the sphere: if `ϱ_n` are mollifiers, `∬ |f(x) - f(y)|^p / d(x, y)^p ϱ_n(d(x, y)) → K_{d,p} ∫|∇f|^p` for `p > 1`, and `K_{d,1} [f]_{BV}` for `p = 1`.
 >
@@ -24,7 +24,7 @@ The statements hold for all `f` in the space (`L²`, `L^p` or `L¹`), with limit
 |---|---|
 | (2), the variance, for `n` points and for infinite processes | `evariance_linStat_dppMeasure`, `evariance_pointStat`, `exists_isCentredStat`, `IsCentredStat.evariance_eq` |
 | **Proposition 2.1**, discrepancy on compact manifolds | `ae_tendsto_ballDiscrepancy` (`ae_tendsto_discrepancy`) |
-| **Theorem 2.2** | `exists_harmonicSeminormSq_equiv`, `tendsto_evariance_harmonicEnsemble`, `tendsto_map_harmonicEnsemble_gaussianReal` |
+| **Theorem 2.2** | `exists_harmonicSeminormSq_equiv`, `tendsto_evariance_harmonicEnsemble`, `exists_lintegral_enorm_sub_le`, `tendsto_map_harmonicEnsemble_gaussianReal` |
 | **Theorem 2.3** | `tendsto_evariance_countIn_harmonicEnsemble_spherePerimeter`, `tendsto_evariance_countIn_harmonicEnsemble` |
 | **Theorem 2.4**, **Proposition 2.15** | `tendsto_sphereInteraction`, `tendsto_sphereInteraction_one`, `sphereInteraction_le`, `sphereInteraction_one_le` |
 | **Theorems 2.5, 2.6**, **Lemma 2.16** (spherical ensemble) | `tendsto_evariance_sphericalEnsemble`, `tendsto_evariance_countIn_sphericalEnsemble`; `tendsto_sphericalMass_one`, `tendsto_sphericalMass_two`, `isSphereMollifier_sphericalMollifier` |
@@ -36,11 +36,11 @@ The statements hold for all `f` in the space (`L²`, `L^p` or `L¹`), with limit
 | Quoted: Bourgain–Brezis–Mironescu, Dávila in `ℝ^d` | `tendsto_interaction`, `tendsto_interaction_one` |
 | Quoted: De Giorgi–Federer in `ℝ^d` and `𝕊^d` | `perimeter_eq_euclideanHausdorffMeasure`, `spherePerimeter_eq_euclideanHausdorffMeasure` |
 | Quoted: the central limit theorem (Soshnikov) | `tendsto_integral_exp_linStat` |
-| Quoted: (17), Szegő's asymptotic of the Jacobi polynomials | `exists_abs_norm_harmonicKernel_sq_sub_le` |
+| In place of (17), Szegő's asymptotic: the asymptotic of `\|K_L\|²`, with a phase that is not identified | `exists_abs_norm_harmonicKernel_sq_sub_le` |
 
 ### Conventions of the statements
 
-The measure of the sphere is normalized, `d(x, y)` is the geodesic distance and `H^{d-1}` is `μHE[d-1]`, with the Euclidean normalization. `∫|∇f|^p` is `∞` if `f` has no weak gradient. The infinite processes are any point processes that are determinantal for the kernel in the sense of Tau Ceti (`TauCeti.IsDeterminantal`). For `f ∈ L²` that is not integrable the statistic is centred, a limit in quadratic mean (`IsCentredStat`).
+The measure of the sphere is normalized, `d(x, y)` is the geodesic distance and `H^{d-1}` is `μHE[d-1]`, with the Euclidean normalization. `∫|∇f|^p` is `∞` if `f` has no weak gradient. The processes with `n` points are defined by the density `det(K(x_i, x_j)) / n!`, instead of the joint intensities (3). The infinite processes are any point processes that are determinantal for the kernel in the sense of Tau Ceti (`TauCeti.IsDeterminantal`). For `f ∈ L²` that is not integrable the statistic is centred, a limit in quadratic mean (`IsCentredStat`).
 
 ### Results that the paper quotes
 
@@ -48,7 +48,7 @@ There is no hypothesis from the literature: all the quoted results that the proo
 
 ### Not formalized
 
-The existence of the infinite processes, which the paper takes from the general theory, and the results of other authors that the introduction only mentions.
+The existence of the infinite processes, which the paper takes from the general theory; the results of other authors that the introduction only mentions; and some remarks outside the numbered results, listed in [`NOTEBOOK.md`](NOTEBOOK.md) (4.2).
 
 ## What the formalization found
 
