@@ -43,32 +43,28 @@ def roughMass (d L : ℕ) : ℝ≥0∞ :=
 
 /-! ### The profile of the kernel -/
 
-/-- The first two points of the great circle have scalar product `cos r`. -/
-private lemma inner_circlePoint (hd : 1 ≤ d) (r : ℝ) :
+/-- The scalar product of the points of the great circle at parameters `0` and `r`. -/
+private lemma inner_circlePoint_zero (hd : 1 ≤ d) (r : ℝ) :
     inner ℝ (circlePoint d 0 : EuclideanSpace ℝ (Fin (d + 1)))
       (circlePoint d r : EuclideanSpace ℝ (Fin (d + 1))) = Real.cos r := by
-  have h : (0 : Fin (d + 1)) ≠ 1 := by
-    intro h
-    have := congrArg Fin.val h
-    simp [Nat.mod_eq_of_lt (show 1 < d + 1 by omega)] at this
-  simp [circlePoint, h, inner_add_right, inner_smul_right, EuclideanSpace.inner_single_left]
+  rw [inner_circlePoint hd, zero_sub, Real.cos_neg]
 
 /-- `|K_L(x, y)|² = k_L(d(x, y))`. -/
 private lemma norm_sq_eq_harmonicProfile (hd : 1 ≤ d) (L : ℕ) (x y : Sph d) :
     ‖harmonicKernel d L x y‖ ^ 2 = harmonicProfile d L (geoDist x y) := by
   unfold harmonicProfile harmonicKernel
-  rw [inner_circlePoint hd, cos_geoDist]
+  rw [inner_circlePoint_zero hd, cos_geoDist]
 
 /-- The points of the great circle at parameters `0` and `r ∈ [0, π]` are at distance `r`. -/
 private lemma geoDist_zero_circlePoint (hd : 1 ≤ d) {r : ℝ} (h0 : 0 ≤ r) (hπ : r ≤ Real.pi) :
     geoDist (circlePoint d 0) (circlePoint d r) = r := by
   unfold geoDist
-  rw [inner_circlePoint hd, Real.arccos_cos h0 hπ]
+  rw [inner_circlePoint_zero hd, Real.arccos_cos h0 hπ]
 
 private lemma continuous_harmonicProfile (hd : 1 ≤ d) (L : ℕ) :
     Continuous (harmonicProfile d L) := by
   unfold harmonicProfile harmonicKernel
-  simp only [inner_circlePoint hd]
+  simp only [inner_circlePoint_zero hd]
   fun_prop
 
 private lemma harmonicProfile_nonneg (d L : ℕ) (r : ℝ) : 0 ≤ harmonicProfile d L r :=

@@ -595,7 +595,7 @@ theorem exists_sphereGagliardoHalf_equiv {d : ℕ} (hd : 1 ≤ d) :
             (pow_nonneg hc0 _) (pow_nonneg h0 _)
       _ = _ := mul_one _
   · have hδm : Measurable (Function.uncurry (geoDist : Sph d → Sph d → ℝ)) :=
-      (Real.continuous_arccos.comp (by fun_prop)).measurable
+      continuous_geoDist_prod.measurable
     set K : Sph d → Sph d → ℝ≥0∞ := fun x y ↦ (ENNReal.ofReal
       (Real.sin (geoDist x y / 2) ^ (d + 1) * Real.cos (geoDist x y / 2) ^ (d - 1)))⁻¹ with hK
     have hKm : Measurable (Function.uncurry K) := by

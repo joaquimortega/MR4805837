@@ -43,11 +43,8 @@ variable {d : ℕ}
 private def weight (d : ℕ) (x y : Sph d) : ℝ :=
   Real.sin (geoDist x y / 2) ^ (d + 1) * Real.cos (geoDist x y / 2) ^ (d - 1)
 
-private theorem measurable_geoDist_prod : Measurable fun p : Sph d × Sph d ↦ geoDist p.1 p.2 :=
-  (Real.continuous_arccos.comp (by fun_prop)).measurable
-
 private theorem measurable_weight : Measurable fun p : Sph d × Sph d ↦ weight d p.1 p.2 := by
-  have := measurable_geoDist_prod (d := d)
+  have := (continuous_geoDist_prod (d := d)).measurable
   unfold weight
   fun_prop
 
@@ -106,7 +103,7 @@ private theorem ae_geoDist_mem_Ioo (hd : 1 ≤ d) :
   have h (a : ℝ) : ∀ᵐ p ∂(normSphereMeasure d).prod (normSphereMeasure d),
       geoDist p.1 p.2 ≠ a := by
     have h0 := map_geoDist_absolutelyContinuous hd (measure_singleton (μ := volume) a)
-    rw [Measure.map_apply measurable_geoDist_prod (measurableSet_singleton a)] at h0
+    rw [Measure.map_apply continuous_geoDist_prod.measurable (measurableSet_singleton a)] at h0
     exact measure_eq_zero_iff_ae_notMem.1 h0
   filter_upwards [h 0, h Real.pi] with p h0 h1
   exact ⟨lt_of_le_of_ne (geoDist_nonneg _ _) h0.symm, lt_of_le_of_ne (geoDist_le_pi _ _) h1⟩
@@ -302,7 +299,7 @@ private theorem tendsto_integral_mul_normSq (hd : 1 ≤ d) {G : Sph d × Sph d �
   obtain ⟨κ, φ, M, hκ, hEb, hElim⟩ := exists_tendsto_normSq_sub_cos hd
   set C : ℕ → Sph d × Sph d → ℝ := fun L p ↦ Real.cos ((2 * L + d) * θ p - φ L) with hCdef
   set E : ℕ → Sph d × Sph d → ℝ := fun L p ↦ H L p - c * κ L * (1 + C L p) with hE
-  have hθm : Measurable θ := measurable_geoDist_prod
+  have hθm : Measurable θ := continuous_geoDist_prod.measurable
   have hHm (L : ℕ) : Measurable (H L) :=
     ((measurable_normSq_harmonicKernel hd L).mul measurable_weight).div_const _
   have hCm (L : ℕ) : Measurable (C L) := by

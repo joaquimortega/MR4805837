@@ -64,7 +64,7 @@ A corrected version of the paper is [`fixed/linear_statistics_fixed.pdf`](fixed/
 ## Status
 
 - No `sorry`. The main theorems use only the axioms `propext`, `Classical.choice` and `Quot.sound`. There is no hypothesis from the literature.
-- 33 files, about 16600 lines, and the files copied in `HarmonicEnsemble/` and `BeurlingLandau/`; no warnings, and no linter is switched off.
+- 33 files, about 17000 lines, and the files copied in `HarmonicEnsemble/` and `BeurlingLandau/`; no warnings, and no linter is switched off.
 - The [comparator](https://github.com/leanprover/comparator) accepts the 59 theorems of [`comparator/config.json`](comparator/config.json) against the self-contained file `LinearStatisticsChallenge.lean`, which imports only Mathlib. See [`comparator/README.md`](comparator/README.md).
 - Quality pass with the filters of Tau Ceti: [`blueprint/QUALITY_PASS.md`](blueprint/QUALITY_PASS.md).
 

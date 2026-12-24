@@ -26,7 +26,6 @@ namespace Matrix end Matrix
 namespace Matrix.Norms.L2Operator end Matrix.Norms.L2Operator
 namespace MeasureTheory end MeasureTheory
 namespace Metric end Metric
-namespace Module end Module
 namespace NNReal end NNReal
 namespace Nat end Nat
 namespace ProbabilityTheory end ProbabilityTheory
@@ -985,8 +984,8 @@ theorem tendsto_interaction_one [l.IsCountablyGenerated] {f : E → ℝ} (hf : L
       (𝓝 (ENNReal.ofReal (bbmConst (Module.finrank ℝ E) 1) * totalVar f)) := by
   sorry
 
-/-- Radial functions `ϱ_i(|x|)` with (a) and (b) of Section 2.5: they need not be integrable at
-infinity. -/
+/-- Radial functions `ϱ_i(|x|)` with (a) and (b) of Section 2.5 of the paper: they need not be
+integrable at infinity. -/
 structure IsWeakRadialMollifier (E : Type*) [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [MeasurableSpace E] [FiniteDimensional ℝ E] [BorelSpace E] {ι : Type*} (l : Filter ι) (p : ℝ)
     (ϱ : ι → ℝ → ℝ≥0∞) : Prop where
@@ -1479,9 +1478,7 @@ section
 
 open MeasureTheory Set Filter Topology AnalysisToolkit
 
-open scoped ENNReal NNReal ContDiff Manifold
-
-open Module Bundle
+open scoped ENNReal NNReal
 
 namespace LinearStatistics
 

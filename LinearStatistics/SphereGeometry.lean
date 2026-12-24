@@ -109,7 +109,8 @@ theorem continuous_geoDist_prod : Continuous fun q : Sph d × Sph d ↦ geoDist 
   Real.continuous_arccos.comp ((continuous_subtypeVal.comp continuous_fst).inner
     (continuous_subtypeVal.comp continuous_snd))
 
-private theorem inner_circlePoint (hd : 1 ≤ d) (s r : ℝ) :
+/-- The scalar product of two points of the geodesic `γ`. -/
+theorem inner_circlePoint (hd : 1 ≤ d) (s r : ℝ) :
     ⟪(circlePoint d s : Amb d), (circlePoint d r : Amb d)⟫_ℝ = Real.cos (s - r) := by
   have h := zero_ne_one_fin hd
   simp [coe_circlePoint hd, inner_add_left, inner_add_right, inner_smul_left, inner_smul_right,
