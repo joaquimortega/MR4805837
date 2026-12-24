@@ -14,3 +14,10 @@
 * **Norms.** `B(s)`, `Â`, `D(s)` are `n×n` matrices with the operator norm of `EuclideanSpace` (`open scoped Matrix.Norms.L2Operator`), because step 3 uses `‖e^{-isÂ}‖=1`. `w_j(s)=Qe^{isA}φ_j` are vectors of `H`, `‖w‖²_{HS}=∑_j‖w_j‖²`.
 * Jacobi's formula: `hasDerivAt_det`, proved in the module, with entrywise hypotheses, so the norms do not meet.
 * Expectation of a product: `TauCeti.integral_prod_determinantalEnsemble` (`Probability/Determinantal/Ensemble.lean`): `∫∏_ju(x_j)=det(∫φ_iu conj φ_j)`, the transpose of `(⟨φ_i,e^{itf}φ_j⟩)`: `Matrix.det_transpose`. Bridge: `IsProjectionKernel.exists_finiteRankKernel`, `dppMeasure_finiteRankKernel`.
+
+## Implementation notes
+* The matrix `D(s)` and the factor `e^{-isÂ}` are not used: `‖B(s)-1‖≤sM≤1/2`, so `B(s)` is inverted directly (`norm_inv_sub_one_le`), and `tr(B^{-1}ÂB)=tr Â`. Then `(det B)'=det B·(i tr Â+i tr(B^{-1}C))`, with `C(s)=(⟨QAφ_i,w_j(s)⟩)` (`hasDerivAt_compression_exp`, `norm_I_mul_trace_add_le`).
+* In step 1 the derivative is that of `r↦e^{i(s-r)A}∑_l(e^{irÂ})_{lj}φ_l` (`hasDerivAt_duhamel`), and both bounds follow from the mean value inequality, without integrals (`norm_offSpan_exp_le`).
+* In step 5 no complex logarithm is taken (`norm_sub_one_le_of_deriv`).
+* The multiplication operator is `exists_mul_operator`, and `e^{cA}` is identified on the power series (`inner_exp_mul_operator`). The determinant is `integral_prod_exp_dppMeasure_eq_det`.
+* For `X` empty the statement is proved directly, with no condition on the sign of `M`.

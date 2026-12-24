@@ -12,3 +12,8 @@
 * `laplaceKernel`: reindex `idx L ≃ Fin card`, put `ψ_i=√(vol M)φ_i`, then `isProjectionKernel_of_orthonormal` and `hasTrace_finiteRankKernel`.
 * `L_k→∞`: `idx` is monotone in `L`, so `L_k≤Λ` gives `N_k≤card idx(Λ)`, false for large `k`.
 * `M` empty: `discrepancy` is `⨆` over an empty type, equal to 0. Treat it first.
+
+## Implementation notes
+* `F` is a separated set of maximal cardinality (`discr_exists_net`).
+* In `exists_finset_balls` the radius `r>0` is replaced by `min r (D₀+ε)`, and `D₁=B(a,(j-1)ε)` with truncated subtraction, which is empty for `j≤1`. The annuli are always between these two radii (`discr_exists_ball_between`, `discr_exists_volume_annulus_le`): the case `D₁=∅` is not separate.
+* The concentration and Borel–Cantelli step is stated for any sequence of projection processes with increasing numbers of points (`discr_ae_eventually_abs_countIn_sub_lt`). The indices are shifted by one, so that `N_k≥1`.

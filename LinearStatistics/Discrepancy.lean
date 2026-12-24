@@ -9,20 +9,26 @@ public import LinearStatistics.Kernels
 public import AnalysisToolkit.Determinantal.Concentration
 public import BeurlingLandau.Manifold.Weyl
 public import BeurlingLandau.Manifold.Volume
-import TauCeti.Geometry.Manifold.Riemannian.VolumeDensity.Support
 
 /-!
 # Equidistribution of the harmonic ensemble on a compact manifold
 
-Proposition 2.1 of the paper.
+Proposition 2.1 of the paper (`ae_tendsto_discrepancy`): the discrepancy of the harmonic ensemble of
+a compact Riemannian manifold tends to zero almost surely.
 
 ## Implementation notes
 
-* SIMPLIFICATION. In the concentration step the deviation is `u = η N` instead of the
-  `√(M N log N)` of the paper: the probabilities `2 e^{-η² N / 4}` are still summable, after the
-  union bound over `C N^{m+1}` balls, but there is no rate.
-* The balls of the finite family have radii `j / N` up to `diam M + O(1)`, and the empty set belongs
-  to it (NOTEBOOK: the radii `j / N ≤ 1` of the paper only reach `1`).
+The geodesic balls are approximated from inside and from outside by the balls of a finite family,
+of at most `C N^{m+1}` sets for `N` points (`exists_finset_balls`; the radii are the multiples of
+`1 / N` up to `diam M + O(1)`, and the empty set belongs to the family). The numbers of points in
+these sets concentrate around their means, uniformly by the union bound and the lemma of
+Borel and Cantelli, and the means are given by the local Weyl law. The deviations are `η N` with
+`η` fixed, so no rate is obtained.
+
+## References
+
+M. Levi, J. Marzo, J. Ortega-Cerdà, *Linear statistics of determinantal point processes and norm
+representations*, Proposition 2.1; see items 1.12 and 2.12 of `NOTEBOOK.md`.
 -/
 
 @[expose] public noncomputable section
@@ -171,6 +177,112 @@ private theorem discr_exists_net :
   rw [Finset.card_insert_of_notMem hzF, hFk] at this
   omega
 
+omit [MeasurableSpace M] [BorelSpace M] in
+/-- If `a` is within `1 / N` of `z`, the ball `B(z, r)` lies between two balls centred at `a` whose
+radii are multiples of `1 / N` that differ by `3 / N` at most. -/
+private theorem discr_exists_ball_between {z a : M} {r : ℝ} (hr : 0 < r) {N : ℕ} (hN : 1 ≤ N)
+    (haz : dist a z < 1 / (N : ℝ)) :
+    ∃ j : ℕ, j + 2 ≤ ⌈Metric.diam (univ : Set M) * N⌉₊ + 4 ∧
+      Metric.ball a (((j - 1 : ℕ) : ℝ) / N) ⊆ Metric.ball z r ∧
+      Metric.ball z r ⊆ Metric.ball a (((j + 2 : ℕ) : ℝ) / N) := by
+  set D₀ := Metric.diam (univ : Set M)
+  have hD₀0 : 0 ≤ D₀ := Metric.diam_nonneg
+  have hdist (a b : M) : dist a b ≤ D₀ :=
+    Metric.dist_le_diam_of_mem isCompact_univ.isBounded (mem_univ a) (mem_univ b)
+  have hN0 : (0 : ℝ) < N := by exact_mod_cast hN
+  -- a radius at most `D₀ + 1 / N` gives the same ball
+  set ρ := min r (D₀ + 1 / N) with hρ
+  have : 0 < ρ := lt_min hr (by positivity)
+  have hball : Metric.ball z r = Metric.ball z ρ := by
+    rcases le_total r (D₀ + 1 / N) with h | h
+    · rw [hρ, min_eq_left h]
+    · have huniv (s : ℝ) (hs : D₀ < s) : Metric.ball z s = univ :=
+        eq_univ_of_forall fun x ↦ (hdist x z).trans_lt hs
+      have hlt : D₀ < D₀ + 1 / (N : ℝ) := lt_add_of_pos_right _ (by positivity)
+      rw [hρ, min_eq_right h, huniv r (hlt.trans_le h), huniv _ hlt]
+  set j := ⌊ρ * N⌋₊ with hj
+  have hj1 : (j : ℝ) ≤ ρ * N := Nat.floor_le (by positivity)
+  have hj2 : ρ * N < j + 1 := Nat.lt_floor_add_one _
+  have hρN : ρ * N ≤ D₀ * N + 1 := by
+    have := mul_le_mul_of_nonneg_right (min_le_right r (D₀ + 1 / N)) hN0.le
+    rwa [add_mul, one_div_mul_cancel hN0.ne'] at this
+  have hjJ : j + 2 ≤ ⌈D₀ * N⌉₊ + 4 := by
+    have h1 : (j : ℝ) ≤ (⌈D₀ * N⌉₊ : ℝ) + 1 := by
+      linarith [Nat.le_ceil (D₀ * N)]
+    have h2 : j ≤ ⌈D₀ * N⌉₊ + 1 := by exact_mod_cast h1
+    omega
+  refine ⟨j, hjJ, ?_, ?_⟩
+  · rw [hball]
+    intro x hx
+    rw [Metric.mem_ball] at hx ⊢
+    rcases Nat.eq_zero_or_pos j with h0 | h0
+    · rw [h0] at hx
+      simp only [zero_tsub, CharP.cast_eq_zero, zero_div] at hx
+      exact absurd hx dist_nonneg.not_gt
+    · have h1 : ((j - 1 : ℕ) : ℝ) / N + 1 / N = j / N := by
+        rw [Nat.cast_sub h0, ← add_div, Nat.cast_one, sub_add_cancel]
+      have h2 : (j : ℝ) / N ≤ ρ := (div_le_iff₀ hN0).2 hj1
+      linarith [dist_triangle x a z]
+  · rw [hball]
+    intro x hx
+    rw [Metric.mem_ball] at hx ⊢
+    have h1 : ρ < ((j + 1 : ℕ) : ℝ) / N := (lt_div_iff₀ hN0).2 (by exact_mod_cast hj2)
+    have h2 : ((j + 1 : ℕ) : ℝ) / N + 1 / N = ((j + 2 : ℕ) : ℝ) / N := by
+      push_cast
+      ring
+    rw [dist_comm] at haz
+    linarith [dist_triangle x z a]
+
+/-- The annuli between the balls of `discr_exists_ball_between` have volume `O(1 / N)`. -/
+private theorem discr_exists_volume_annulus_le (hm : 1 ≤ finrank ℝ E) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ N : ℕ, 1 ≤ N → ∀ (a : M) (j : ℕ),
+      j + 2 ≤ ⌈Metric.diam (univ : Set M) * N⌉₊ + 4 →
+      (normVolume I M).real (Metric.ball a (((j + 2 : ℕ) : ℝ) / N) \
+        Metric.ball a (((j - 1 : ℕ) : ℝ) / N)) ≤ C / N := by
+  obtain ⟨CA, hCA, hann⟩ := BL.exists_volume_annulus_le I M hm
+  set D₀ := Metric.diam (univ : Set M)
+  have hD₀0 : 0 ≤ D₀ := Metric.diam_nonneg
+  set m := finrank ℝ E
+  set v := (TauCeti.riemannianVolume I M).real univ
+  have : 0 ≤ v := measureReal_nonneg
+  refine ⟨v⁻¹ * (CA * 3 * (D₀ + 6) ^ (m - 1)), by positivity, fun N hN a j hj ↦ ?_⟩
+  have hN0 : (0 : ℝ) < N := by exact_mod_cast hN
+  have hN1 : (1 : ℝ) ≤ N := by exact_mod_cast hN
+  set s : ℝ := ((j - 1 : ℕ) : ℝ) / N with hs
+  set t : ℝ := ((j + 2 : ℕ) : ℝ) / N - s with ht
+  have hs0 : 0 ≤ s := by positivity
+  have hjj : ((j - 1 : ℕ) : ℝ) ≤ j := by exact_mod_cast Nat.sub_le j 1
+  have hjj' : (j : ℝ) ≤ ((j - 1 : ℕ) : ℝ) + 1 := by
+    exact_mod_cast (show j ≤ j - 1 + 1 by omega)
+  have ht0 : 0 < t := by
+    rw [ht, hs, div_sub_div_same]
+    refine div_pos ?_ hN0
+    push_cast
+    linarith
+  have ht3 : t ≤ 3 / N := by
+    rw [ht, hs, div_sub_div_same]
+    gcongr
+    push_cast
+    linarith
+  have hst : s + t = ((j + 2 : ℕ) : ℝ) / N := by rw [ht]; ring
+  have hst3 : s + t ≤ D₀ + 6 := by
+    have h1 : ((j + 2 : ℕ) : ℝ) ≤ ((⌈D₀ * N⌉₊ + 4 : ℕ) : ℝ) := by exact_mod_cast hj
+    have h2 := (Nat.ceil_lt_add_one (mul_nonneg hD₀0 hN0.le)).le
+    rw [hst, div_le_iff₀ hN0]
+    push_cast at h1 ⊢
+    nlinarith
+  have h := hann a s t hs0 ht0
+  rw [hst] at h hst3
+  have h' : (TauCeti.riemannianVolume I M).real
+      (Metric.ball a (((j + 2 : ℕ) : ℝ) / N) \ Metric.ball a s) ≤
+        CA * (3 / N) * (D₀ + 6) ^ (m - 1) := by
+    refine h.trans ?_
+    gcongr
+  rw [normVolume, measureReal_ennreal_smul_apply, ENNReal.toReal_inv]
+  change v⁻¹ * _ ≤ _
+  calc _ ≤ v⁻¹ * (CA * (3 / N) * (D₀ + 6) ^ (m - 1)) := by gcongr
+    _ = _ := by ring
+
 /-- A finite family of balls that approximates all the balls from inside and from outside: at most
 `C N^{m+1}` balls, with an error `C/N` in the volume. The empty set is also allowed. -/
 theorem exists_finset_balls (hm : 1 ≤ finrank ℝ E) :
@@ -178,20 +290,13 @@ theorem exists_finset_balls (hm : 1 ≤ finrank ℝ E) :
       (𝒜.card : ℝ) ≤ C * (N : ℝ) ^ (finrank ℝ E + 1) ∧ (∀ D ∈ 𝒜, MeasurableSet D) ∧
       ∀ (z : M) (r : ℝ), ∃ D₁ ∈ 𝒜, ∃ D₂ ∈ 𝒜, D₁ ⊆ Metric.ball z r ∧ Metric.ball z r ⊆ D₂ ∧
         (normVolume I M).real (D₂ \ D₁) ≤ C / N := by
-  classical
   obtain ⟨CN, hCN, hnet⟩ := discr_exists_net (I := I) (M := M)
-  obtain ⟨CA, hCA, hann⟩ := BL.exists_volume_annulus_le I M hm
+  obtain ⟨C₂, hC₂0, hann⟩ := discr_exists_volume_annulus_le (I := I) (M := M) hm
   set D₀ := Metric.diam (univ : Set M)
   have hD₀0 : 0 ≤ D₀ := Metric.diam_nonneg
-  have hdist (a b : M) : dist a b ≤ D₀ :=
-    Metric.dist_le_diam_of_mem isCompact_univ.isBounded (mem_univ a) (mem_univ b)
   set m := finrank ℝ E
-  set v := (TauCeti.riemannianVolume I M).real univ
-  have : 0 ≤ v := measureReal_nonneg
   set C₁ := CN * (D₀ + 6) + 1 with hC₁
-  set C₂ := v⁻¹ * (CA * 3 * (D₀ + 3) ^ (m - 1)) with hC₂
   have hC₁0 : 0 < C₁ := by positivity
-  have hC₂0 : 0 ≤ C₂ := by positivity
   refine ⟨C₁ + C₂, by positivity, fun N hN ↦ ?_⟩
   have hN0 : (0 : ℝ) < N := by exact_mod_cast hN
   have hN1 : (1 : ℝ) ≤ N := by exact_mod_cast hN
@@ -229,82 +334,13 @@ theorem exists_finset_balls (hm : 1 ≤ finrank ℝ E) :
       (Metric.ball_eq_empty.2 hr).subset, ?_⟩
     rw [empty_sdiff, measureReal_empty]
     positivity
-  set ρ := min r (D₀ + 1 / N) with hρ
-  have : 0 < ρ := lt_min hr (by positivity)
-  have hball : Metric.ball z r = Metric.ball z ρ := by
-    rcases le_total r (D₀ + 1 / N) with h | h
-    · rw [hρ, min_eq_left h]
-    · have huniv (s : ℝ) (hs : D₀ < s) : Metric.ball z s = univ :=
-        eq_univ_of_forall fun x ↦ (hdist x z).trans_lt hs
-      have hlt : D₀ < D₀ + 1 / (N : ℝ) := lt_add_of_pos_right _ (by positivity)
-      rw [hρ, min_eq_right h, huniv r (hlt.trans_le h), huniv _ hlt]
   obtain ⟨a, ha, haz⟩ := hFn z
-  set j := ⌊ρ * N⌋₊ with hj
-  have hj1 : (j : ℝ) ≤ ρ * N := Nat.floor_le (by positivity)
-  have hj2 : ρ * N < j + 1 := Nat.lt_floor_add_one _
-  have hρN : ρ * N ≤ D₀ * N + 1 := by
-    have := mul_le_mul_of_nonneg_right (min_le_right r (D₀ + 1 / N)) hN0.le
-    rwa [add_mul, one_div_mul_cancel hN0.ne'] at this
-  have hjJ : j + 2 ≤ J := by
-    have h1 : (j : ℝ) ≤ (⌈D₀ * N⌉₊ : ℝ) + 1 := by
-      linarith [Nat.le_ceil (D₀ * N)]
-    have h2 : j ≤ ⌈D₀ * N⌉₊ + 1 := by exact_mod_cast h1
-    omega
-  refine ⟨_, hmem a ha (j - 1) (by omega), _, hmem a ha (j + 2) hjJ, ?_, ?_, ?_⟩
-  · rw [hball]
-    intro x hx
-    rw [Metric.mem_ball] at hx ⊢
-    rcases Nat.eq_zero_or_pos j with h0 | h0
-    · rw [h0] at hx
-      simp only [zero_tsub, CharP.cast_eq_zero, zero_div] at hx
-      exact absurd hx dist_nonneg.not_gt
-    · have h1 : ((j - 1 : ℕ) : ℝ) / N + 1 / N = j / N := by
-        rw [Nat.cast_sub h0, ← add_div]
-        simp
-      have h2 : (j : ℝ) / N ≤ ρ := (div_le_iff₀ hN0).2 hj1
-      linarith [dist_triangle x a z]
-  · rw [hball]
-    intro x hx
-    rw [Metric.mem_ball] at hx ⊢
-    have h1 : ρ < ((j + 1 : ℕ) : ℝ) / N := (lt_div_iff₀ hN0).2 (by exact_mod_cast hj2)
-    have h2 : ((j + 1 : ℕ) : ℝ) / N + 1 / N = ((j + 2 : ℕ) : ℝ) / N := by
-      push_cast
-      ring
-    rw [dist_comm] at haz
-    linarith [dist_triangle x z a]
-  · set s : ℝ := ((j - 1 : ℕ) : ℝ) / N with hs
-    set t : ℝ := ((j + 2 : ℕ) : ℝ) / N - s with ht
-    have hs0 : 0 ≤ s := by positivity
-    have hjj : ((j - 1 : ℕ) : ℝ) ≤ j := by exact_mod_cast Nat.sub_le j 1
-    have hjj' : (j : ℝ) ≤ ((j - 1 : ℕ) : ℝ) + 1 := by
-      exact_mod_cast (show j ≤ j - 1 + 1 by omega)
-    have ht0 : 0 < t := by
-      rw [ht, hs, div_sub_div_same]
-      refine div_pos ?_ hN0
-      push_cast
-      linarith
-    have ht3 : t ≤ 3 / N := by
-      rw [ht, hs, div_sub_div_same]
-      gcongr
-      push_cast
-      linarith
-    have hst : s + t = ((j + 2 : ℕ) : ℝ) / N := by rw [ht]; ring
-    have hst3 : s + t ≤ D₀ + 3 := by
-      rw [hst, div_le_iff₀ hN0]
-      push_cast
-      nlinarith
-    have h := hann a s t hs0 ht0
-    rw [hst] at h hst3
-    have h' : (TauCeti.riemannianVolume I M).real
-        (Metric.ball a (((j + 2 : ℕ) : ℝ) / N) \ Metric.ball a s) ≤
-          CA * (3 / N) * (D₀ + 3) ^ (m - 1) := by
-      refine h.trans ?_
-      gcongr
-    rw [normVolume, measureReal_ennreal_smul_apply, ENNReal.toReal_inv]
-    change v⁻¹ * _ ≤ _
-    calc _ ≤ v⁻¹ * (CA * (3 / N) * (D₀ + 3) ^ (m - 1)) := by gcongr
-      _ = C₂ / N := by rw [hC₂]; ring
-      _ ≤ (C₁ + C₂) / N := by gcongr; linarith
+  obtain ⟨j, hj, h1, h2⟩ := discr_exists_ball_between hr hN haz
+  have hjJ : j + 2 ≤ J := hj
+  refine ⟨_, hmem a ha (j - 1) (by omega), _, hmem a ha (j + 2) hjJ, h1, h2,
+    (hann N hN a j hj).trans ?_⟩
+  gcongr
+  linarith
 
 /-- The number of points in a set is monotone in the set. -/
 private theorem discr_countIn_mono {X ι : Type*} [Fintype ι] {A B : Set X} (h : A ⊆ B)
@@ -325,6 +361,93 @@ private theorem discr_variance_countIn_le {X : Type*} [MeasurableSpace X] {μ : 
   simp only [RCLike.re_to_complex] at h
   rw [h, hn.2, Complex.natCast_re]
 
+/-- Let `X_k` be drawn from determinantal processes with `n_k` points, `n_k` increasing, and let
+`𝒜_k` be a family of at most `C n_k^p` sets. Almost surely, for large `k`, the numbers of points of
+`X_k` in all the sets of `𝒜_k` differ from their means by less than `η n_k`. -/
+private theorem discr_ae_eventually_abs_countIn_sub_lt {X : Type*} [MeasurableSpace X]
+    {μ : Measure X} [SigmaFinite μ] {n : ℕ → ℕ} (hn : StrictMono n) {K : ℕ → X → X → ℂ}
+    (hK : ∀ k, IsProjectionKernel μ (K k)) (htr : ∀ k, HasTrace μ (K k) (n k))
+    {Ω : Type*} [MeasurableSpace Ω] {P : Measure Ω} {Y : ∀ k, Ω → Fin (n k) → X}
+    (hY : ∀ k, HasLaw (Y k) (dppMeasure μ (K k) (n k)) P) {𝒜 : ℕ → Finset (Set X)} {C : ℝ}
+    (hC : 0 ≤ C) {p : ℕ} (hcard : ∀ k, ((𝒜 k).card : ℝ) ≤ C * (n k : ℝ) ^ p)
+    (hmeas : ∀ k, ∀ D ∈ 𝒜 k, MeasurableSet D) {η : ℝ} (hη : 0 < η) (hη1 : η ≤ 1) :
+    ∀ᵐ o ∂P, ∀ᶠ k in atTop, ∀ D ∈ 𝒜 k,
+      |countIn D (Y k o) - ∫ y, countIn D y ∂dppMeasure μ (K k) (n k)| < η * n k := by
+  set mean : ℕ → Set X → ℝ := fun k D ↦ ∫ y, countIn D y ∂dppMeasure μ (K k) (n k)
+  set s : ℕ → Set Ω := fun k ↦ ⋃ D ∈ 𝒜 k,
+    {o | η * n k ≤ |countIn D (Y k o) - mean k D|}
+  set g : ℕ → ℝ := fun j ↦ 2 * C * ((j : ℝ) ^ p * Real.exp (-(η ^ 2 / 4) * j)) with hg
+  have hgs : Summable fun k ↦ g (n k) :=
+    ((Real.summable_pow_mul_exp_neg_nat_mul p (by positivity : (0 : ℝ) < η ^ 2 / 4)
+      ).mul_left (2 * C)).comp_injective hn.injective
+  have hg0 (k : ℕ) : 0 ≤ g (n k) := by positivity
+  have hPs (k : ℕ) : P (s k) ≤ ENNReal.ofReal (g (n k)) := by
+    have hD (D : Set X) (hD : D ∈ 𝒜 k) :
+        P {o | η * n k ≤ |countIn D (Y k o) - mean k D|} ≤
+          ENNReal.ofReal (2 * Real.exp (-(η ^ 2 * n k / 4))) := by
+      have hDm := hmeas k D hD
+      have hm : MeasurableSet {x : Fin (n k) → X | η * n k ≤ |countIn D x - mean k D|} :=
+        measurableSet_le measurable_const ((measurable_countIn hDm).sub_const _).norm
+      have hlaw : P {o | η * n k ≤ |countIn D (Y k o) - mean k D|} =
+          dppMeasure μ (K k) (n k) {x | η * n k ≤ |countIn D x - mean k D|} := by
+        rw [← (hY k).map_eq, Measure.map_apply_of_aemeasurable (hY k).aemeasurable hm]
+        rfl
+      rw [hlaw]
+      exact measure_le_abs_countIn_sub_le_exp (hK k) (htr k) hDm hη hη1
+        (discr_variance_countIn_le (hK k) (htr k) hDm)
+    refine (measure_biUnion_finset_le _ _).trans ((Finset.sum_le_sum hD).trans ?_)
+    rw [Finset.sum_const, nsmul_eq_mul, ← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul
+      (Nat.cast_nonneg _)]
+    refine ENNReal.ofReal_le_ofReal ?_
+    have he : -(η ^ 2 / 4) * n k = -(η ^ 2 * n k / 4) := by ring
+    refine (mul_le_mul_of_nonneg_right (hcard k) (by positivity)).trans_eq ?_
+    simp only [hg, he]
+    ring
+  have hfin : ∑' k, P (s k) ≠ ⊤ := by
+    refine ne_top_of_le_ne_top ?_ (tsum_le_tsum hPs)
+    rw [← ENNReal.ofReal_tsum_of_nonneg hg0 hgs]
+    exact ENNReal.ofReal_ne_top
+  filter_upwards [ae_eventually_notMem hfin] with o ho
+  filter_upwards [ho] with k hk D hD
+  by_contra hlt
+  exact hk (mem_biUnion hD (not_lt.1 hlt))
+
+/-- If `D₁ ⊆ B ⊆ D₂` and the proportions of points of `x` in `D₁` and in `D₂` are within `δ` of
+their measures, the one in `B` is within `δ + μ(D₂ \ D₁)` of `μ(B)`. -/
+private theorem discr_abs_countIn_div_sub_le {X : Type*} [MeasurableSpace X] {μ : Measure X}
+    [IsFiniteMeasure μ] {ι : Type*} [Fintype ι] {x : ι → X} {n δ : ℝ} (hn : 0 ≤ n)
+    {B D₁ D₂ : Set X} (h1 : D₁ ⊆ B) (h2 : B ⊆ D₂) (g1 : |countIn D₁ x / n - μ.real D₁| ≤ δ)
+    (g2 : |countIn D₂ x / n - μ.real D₂| ≤ δ) :
+    |countIn B x / n - μ.real B| ≤ δ + μ.real (D₂ \ D₁) := by
+  have hV1 := measureReal_mono (μ := μ) h1
+  have hV2 := measureReal_mono (μ := μ) h2
+  have hdiff := le_measureReal_sdiff (μ := μ) (s₁ := D₂) (s₂ := D₁)
+  have hc1 : countIn D₁ x / n ≤ countIn B x / n := by
+    gcongr
+    exact discr_countIn_mono h1 _
+  have hc2 : countIn B x / n ≤ countIn D₂ x / n := by
+    gcongr
+    exact discr_countIn_mono h2 _
+  rw [abs_le] at g1 g2 ⊢
+  constructor
+  · linarith [g1.1]
+  · linarith [g2.2]
+
+omit [I.Boundaryless] [IsRiemannianManifold I M] in
+/-- If the numbers of eigenfunctions of frequency at most `L_k` increase, then `L_k → ∞`. -/
+private theorem discr_tendsto_atTop_frequency
+    (S : BL.SpectralSystem M (TauCeti.riemannianVolume I M)) {L : ℕ → ℝ}
+    (hL : StrictMono fun k ↦ (S.idx (L k)).card) : Tendsto L atTop atTop := by
+  refine tendsto_atTop.2 fun L₀ ↦ ?_
+  filter_upwards [eventually_gt_atTop (S.idx L₀).card] with k hk
+  by_contra hlt
+  have hsub : S.idx (L k) ⊆ S.idx L₀ := fun i hi ↦ by
+    simp only [BL.SpectralSystem.idx, Set.Finite.mem_toFinset, mem_ofPred_eq] at hi ⊢
+    exact hi.trans (not_le.1 hlt).le
+  have h1 := Finset.card_le_card hsub
+  have h2 : k ≤ (S.idx (L k)).card := hL.id_le k
+  omega
+
 omit [I.Boundaryless] [IsRiemannianManifold I M] in
 /-- The kernel of the harmonic ensemble is a projection kernel whose trace is the number of
 eigenfunctions. -/
@@ -332,7 +455,6 @@ private theorem discr_laplaceKernel_projection [Nonempty M]
     (S : BL.SpectralSystem M (TauCeti.riemannianVolume I M)) (L : ℝ) :
     IsProjectionKernel (normVolume I M) (laplaceKernel S L) ∧
       HasTrace (normVolume I M) (laplaceKernel S L) (S.idx L).card := by
-  classical
   have := isProbabilityMeasure_normVolume (I := I) (M := M)
   set v := (TauCeti.riemannianVolume I M).real univ with hv
   have hv0 : 0 < v := ENNReal.toReal_pos (isOpen_univ.measure_ne_zero _ univ_nonempty)
@@ -485,66 +607,20 @@ theorem ae_tendsto_discrepancy (hm : 1 ≤ finrank ℝ E)
     exact (tendsto_add_atTop_iff_nat (f := fun k ↦ discrepancy I (X k o)) 1).1 ho
   set N : ℕ → ℕ := fun k ↦ (S.idx (L (k + 1))).card
   have hNmono : StrictMono N := fun a b hab ↦ hL (Nat.add_lt_add_right hab 1)
-  have hNk (k : ℕ) : k + 1 ≤ N k := hL.id_le (k + 1)
-  have hNpos (k : ℕ) : 0 < N k := (Nat.succ_pos k).trans_le (hNk k)
+  have hNpos (k : ℕ) : 0 < N k := (Nat.succ_pos k).trans_le (hL.id_le (k + 1))
   have hNtop : Tendsto (fun k ↦ (N k : ℝ)) atTop atTop :=
     tendsto_natCast_atTop_atTop.comp hNmono.tendsto_atTop
-  have hLtop (L₀ : ℝ) : ∀ᶠ k in atTop, L₀ ≤ L (k + 1) := by
-    filter_upwards [eventually_ge_atTop (S.idx L₀).card] with k hk
-    by_contra hlt
-    have hsub : S.idx (L (k + 1)) ⊆ S.idx L₀ := fun i hi ↦ by
-      simp only [BL.SpectralSystem.idx, Set.Finite.mem_toFinset, mem_ofPred_eq] at hi ⊢
-      exact hi.trans (not_le.1 hlt).le
-    have h1 : N k ≤ (S.idx L₀).card := Finset.card_le_card hsub
-    have h2 := hNk k
-    omega
+  have hLtop : Tendsto (fun k ↦ L (k + 1)) atTop atTop :=
+    (discr_tendsto_atTop_frequency S hL).comp (tendsto_add_atTop_nat 1)
   choose 𝒜 h𝒜card h𝒜meas h𝒜ball using fun k ↦ h𝒜 (N k) (hNpos k)
   set mean : ℕ → Set M → ℝ := fun k D ↦ ∫ y, countIn D y ∂laplaceEnsemble S (L (k + 1))
   -- concentration and Borel–Cantelli
-  have hBC (η : ℝ) (hη : 0 < η) (hη1 : η ≤ 1) : ∀ᵐ o ∂P, ∀ᶠ k in atTop, ∀ D ∈ 𝒜 k,
-      |countIn D (X (k + 1) o) - mean k D| < η * N k := by
-    set s : ℕ → Set Ω := fun k ↦ ⋃ D ∈ 𝒜 k,
-      {o | η * N k ≤ |countIn D (X (k + 1) o) - mean k D|}
-    set g : ℕ → ℝ := fun n ↦ 2 * C * ((n : ℝ) ^ (m + 1) * Real.exp (-(η ^ 2 / 4) * n)) with hg
-    have hgs : Summable fun k ↦ g (N k) :=
-      ((Real.summable_pow_mul_exp_neg_nat_mul (m + 1) (by positivity : (0 : ℝ) < η ^ 2 / 4)
-        ).mul_left (2 * C)).comp_injective hNmono.injective
-    have hg0 (k : ℕ) : 0 ≤ g (N k) := by positivity
-    have hPs (k : ℕ) : P (s k) ≤ ENNReal.ofReal (g (N k)) := by
-      obtain ⟨hK, htr⟩ := discr_laplaceKernel_projection (I := I) S (L (k + 1))
-      have hD (D : Set M) (hD : D ∈ 𝒜 k) :
-          P {o | η * N k ≤ |countIn D (X (k + 1) o) - mean k D|} ≤
-            ENNReal.ofReal (2 * Real.exp (-(η ^ 2 * N k / 4))) := by
-        have hDm := h𝒜meas k D hD
-        have hmeas : MeasurableSet {x : Fin (N k) → M | η * N k ≤ |countIn D x - mean k D|} :=
-          measurableSet_le measurable_const ((measurable_countIn hDm).sub_const _).norm
-        have hlaw : P {o | η * N k ≤ |countIn D (X (k + 1) o) - mean k D|} =
-            laplaceEnsemble S (L (k + 1)) {x | η * N k ≤ |countIn D x - mean k D|} := by
-          rw [← (hX (k + 1)).map_eq,
-            Measure.map_apply_of_aemeasurable (hX (k + 1)).aemeasurable hmeas]
-          rfl
-        rw [hlaw]
-        exact measure_le_abs_countIn_sub_le_exp hK htr hDm hη hη1
-          (discr_variance_countIn_le hK htr hDm)
-      refine (measure_biUnion_finset_le _ _).trans ((Finset.sum_le_sum hD).trans ?_)
-      rw [Finset.sum_const, nsmul_eq_mul, ← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul
-        (Nat.cast_nonneg _)]
-      refine ENNReal.ofReal_le_ofReal ?_
-      have he : -(η ^ 2 / 4) * N k = -(η ^ 2 * N k / 4) := by ring
-      refine (mul_le_mul_of_nonneg_right (h𝒜card k) (by positivity)).trans_eq ?_
-      simp only [hg, he]
-      ring
-    have hfin : ∑' k, P (s k) ≠ ⊤ := by
-      refine ne_top_of_le_ne_top ?_ (tsum_le_tsum hPs)
-      rw [← ENNReal.ofReal_tsum_of_nonneg hg0 hgs]
-      exact ENNReal.ofReal_ne_top
-    filter_upwards [ae_eventually_notMem hfin] with o ho
-    filter_upwards [ho] with k hk D hD
-    by_contra hlt
-    exact hk (mem_biUnion hD (not_lt.1 hlt))
   have hall : ∀ᵐ o ∂P, ∀ j : ℕ, ∀ᶠ k in atTop, ∀ D ∈ 𝒜 k,
       |countIn D (X (k + 1) o) - mean k D| < 1 / (j + 1) * N k := by
-    refine ae_all_iff.2 fun j ↦ hBC _ (by positivity) ?_
+    have hproj (k : ℕ) := discr_laplaceKernel_projection (I := I) S (L (k + 1))
+    refine ae_all_iff.2 fun j ↦ discr_ae_eventually_abs_countIn_sub_lt hNmono
+      (fun k ↦ (hproj k).1) (fun k ↦ (hproj k).2) (fun k ↦ hX (k + 1)) hC.le h𝒜card h𝒜meas
+      (by positivity) ?_
     rw [div_le_one (by positivity)]
     exact le_add_of_nonneg_left (Nat.cast_nonneg _)
   filter_upwards [hall] with o ho
@@ -556,7 +632,7 @@ theorem ae_tendsto_discrepancy (hm : 1 ≤ finrank ℝ E)
   obtain ⟨L₀, hmeanerr⟩ := discr_exists_abs_mean_sub_le hm hS hδ0 (min_le_right _ _)
   have hCN : ∀ᶠ k in atTop, C / (N k : ℝ) < ε / 4 :=
     (hNtop.const_div_atTop C).eventually (gt_mem_nhds (by positivity))
-  filter_upwards [ho j, hLtop L₀, hCN] with k hk hkL hkC
+  filter_upwards [ho j, hLtop.eventually_ge_atTop L₀, hCN] with k hk hkL hkC
   have hN0 : (0 : ℝ) < N k := by exact_mod_cast hNpos k
   have hgood (D : Set M) (hD : D ∈ 𝒜 k) :
       |countIn D (X (k + 1) o) / N k - (normVolume I M).real D| ≤ ε / 4 + ε / 4 := by
@@ -569,23 +645,8 @@ theorem ae_tendsto_discrepancy (hm : 1 ≤ finrank ℝ E)
   have hbound (p : M × ℝ) : |countIn (Metric.ball p.1 p.2) (X (k + 1) o) / N k -
       (normVolume I M).real (Metric.ball p.1 p.2)| ≤ 3 * (ε / 4) := by
     obtain ⟨D₁, hD₁, D₂, hD₂, h1, h2, h12⟩ := h𝒜ball k p.1 p.2
-    have hV1 := measureReal_mono (μ := normVolume I M) h1
-    have hV2 := measureReal_mono (μ := normVolume I M) h2
-    have hdiff := le_measureReal_sdiff (μ := normVolume I M) (s₁ := D₂) (s₂ := D₁)
-    have hc1 : countIn D₁ (X (k + 1) o) / N k ≤
-        countIn (Metric.ball p.1 p.2) (X (k + 1) o) / N k := by
-      gcongr
-      exact discr_countIn_mono h1 _
-    have hc2 : countIn (Metric.ball p.1 p.2) (X (k + 1) o) / N k ≤
-        countIn D₂ (X (k + 1) o) / N k := by
-      gcongr
-      exact discr_countIn_mono h2 _
-    have g1 := abs_le.1 (hgood D₁ hD₁)
-    have g2 := abs_le.1 (hgood D₂ hD₂)
-    rw [abs_le]
-    constructor
-    · linarith [g1.1]
-    · linarith [g2.2]
+    refine (discr_abs_countIn_div_sub_le hN0.le h1 h2 (hgood D₁ hD₁) (hgood D₂ hD₂)).trans ?_
+    linarith
   have hsup : discrepancy I (X (k + 1) o) ≤ 3 * (ε / 4) := Real.iSup_le hbound (by positivity)
   have h0 : 0 ≤ discrepancy I (X (k + 1) o) := Real.iSup_nonneg fun _ ↦ abs_nonneg _
   rw [Real.dist_0_eq_abs, abs_of_nonneg h0]

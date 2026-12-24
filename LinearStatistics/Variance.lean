@@ -22,10 +22,14 @@ linear statistic, for `f ∈ L²`.
 The second moments of an infinite process are those of one measure on `X × X`, `momentTwo`:
 the random point measure is made an s-finite kernel `κ` (`pointKernel`), and
 `(κ ×ₖ κ) ∘ₘ P = momentTwo μ K`, checked on rectangles with bounded sides. So the signed
-integrals need no splitting into positive and negative parts.
+integrals need no splitting into positive and negative parts. In `IsCentredStat.evariance_eq` the
+continuity of the quadratic form is the triangle inequality for the `L²(μ ⊗ μ)` norm of
+`(g x - g y) ‖K x y‖` (`tendsto_varianceForm`).
 
-SIMPLIFICATION: in `IsCentredStat.evariance_eq` the continuity of the quadratic form is the triangle
-inequality for the `L²(μ ⊗ μ)` norm of `(g x - g y) ‖K x y‖`.
+## References
+
+M. Levi, J. Marzo, J. Ortega-Cerdà, *Linear statistics of determinantal point processes and norm
+representations*, formula (2); see item 1.10 of `NOTEBOOK.md`.
 -/
 
 @[expose] public noncomputable section
@@ -35,6 +39,24 @@ open scoped ENNReal NNReal
 open ProbabilityTheory
 
 namespace LinearStatistics
+
+/-- The variance written as an integral for `μ ⊗ μ` is the quadratic form `varianceForm`. -/
+private theorem ofReal_half_integral_eq_varianceForm {X : Type*} [MeasurableSpace X]
+    {μ : Measure X} [SFinite μ] {K : X → X → ℂ} (hK : IsProjectionKernel μ K) {f : X → ℝ}
+    (hf : Measurable f)
+    (hi : Integrable (fun p : X × X ↦ (f p.1 - f p.2) ^ 2 * ‖K p.1 p.2‖ ^ 2) (μ.prod μ)) :
+    ENNReal.ofReal (1 / 2 * ∫ p : X × X, (f p.1 - f p.2) ^ 2 * ‖K p.1 p.2‖ ^ 2 ∂μ.prod μ) =
+      varianceForm μ K f := by
+  have hKm : Measurable fun p : X × X ↦ K p.1 p.2 := hK.measurable
+  rw [ENNReal.ofReal_mul (by norm_num),
+    ofReal_integral_eq_lintegral_ofReal hi (.of_forall fun p ↦ by positivity), varianceForm,
+    lintegral_prod _ (by fun_prop)]
+  congr 1
+  · rw [one_div, ENNReal.ofReal_inv_of_pos two_pos, ENNReal.ofReal_ofNat]
+  · refine lintegral_congr fun x ↦ lintegral_congr fun y ↦ ?_
+    rw [ENNReal.ofReal_mul (sq_nonneg _), ← sq_abs, ENNReal.ofReal_pow (abs_nonneg _),
+      ENNReal.ofReal_pow (norm_nonneg _), ← Real.norm_eq_abs, ofReal_norm,
+      ofReal_norm]
 
 /-- Formula (2) for a process with `n` points. -/
 theorem evariance_linStat_dppMeasure {X : Type*} [MeasurableSpace X] {μ : Measure X}
@@ -47,16 +69,7 @@ theorem evariance_linStat_dppMeasure {X : Type*} [MeasurableSpace X] {μ : Measu
   have hi' : Integrable (fun p : X × X ↦ (f p.1 - f p.2) ^ 2 * ‖K p.1 p.2‖ ^ 2) (μ.prod μ) := by
     simpa using hi
   obtain ⟨h1, h2⟩ := variance_linStat_dppMeasure hK hn hf.aestronglyMeasurable hi'
-  have hKm : Measurable fun p : X × X ↦ K p.1 p.2 := hK.measurable
-  rw [← h1.ofReal_variance_eq, h2, ENNReal.ofReal_mul (by norm_num),
-    ofReal_integral_eq_lintegral_ofReal hi' (.of_forall fun p ↦ by positivity), varianceForm,
-    lintegral_prod _ (by fun_prop)]
-  congr 1
-  · rw [one_div, ENNReal.ofReal_inv_of_pos two_pos]; simp
-  · refine lintegral_congr fun x ↦ lintegral_congr fun y ↦ ?_
-    rw [ENNReal.ofReal_mul (sq_nonneg _), ← sq_abs, ENNReal.ofReal_pow (abs_nonneg _),
-      ENNReal.ofReal_pow (norm_nonneg _), ← Real.norm_eq_abs, ofReal_norm,
-      ofReal_norm]
+  rw [← h1.ofReal_variance_eq, h2, ofReal_half_integral_eq_varianceForm hK hf hi']
 
 /-- The quadratic form of a projection kernel with bounded diagonal is bounded in `L²`. -/
 theorem varianceForm_le {X : Type*} [MeasurableSpace X] {μ : Measure X} [SFinite μ]
@@ -133,6 +146,78 @@ theorem varianceForm_indicator {X : Type*} [MeasurableSpace X] (μ : Measure X) 
   congr 1
   by_cases hx : x ∈ A <;> by_cases hy : y ∈ A <;> simp [hx, hy]
 
+/-- The quadratic form of a projection kernel with bounded diagonal is continuous for the
+convergence in `L²(μ)`. -/
+private theorem tendsto_varianceForm {X : Type*} [MeasurableSpace X] {μ : Measure X} [SFinite μ]
+    {K : X → X → ℂ} (hK : IsProjectionKernel μ K) {C : ℝ} (hC : ∀ x, (K x x).re ≤ C)
+    {u : ℕ → X → ℝ} {f : X → ℝ} (hum : ∀ k, Measurable (u k)) (hf : Measurable f)
+    (hf2 : MemLp f 2 μ) (hlim : Tendsto (fun k ↦ eLpNorm (u k - f) 2 μ) atTop (𝓝 0)) :
+    Tendsto (fun k ↦ varianceForm μ K (u k)) atTop (𝓝 (varianceForm μ K f)) := by
+  -- the quadratic form is the square of an `L²(μ ⊗ μ)` norm
+  set D : (X → ℝ) → X × X → ℝ := fun g p ↦ (g p.1 - g p.2) * ‖K p.1 p.2‖ with hD
+  have hKm : Measurable fun p : X × X ↦ K p.1 p.2 := hK.measurable
+  have hDm {g : X → ℝ} (hg : Measurable g) : Measurable (D g) :=
+    ((hg.comp measurable_fst).sub (hg.comp measurable_snd)).mul hKm.norm
+  have hDV {g : X → ℝ} (hg : Measurable g) :
+      varianceForm μ K g = 2⁻¹ * eLpNorm (D g) 2 (μ.prod μ) ^ 2 := by
+    have h2 := eLpNorm_nnreal_pow_eq_lintegral (μ := μ.prod μ) (p := 2) (f := D g) two_ne_zero
+      (hDm hg).aestronglyMeasurable
+    simp only [ENNReal.coe_ofNat, NNReal.coe_ofNat, ENNReal.rpow_ofNat] at h2
+    have hmeas : Measurable fun p : X × X ↦ ‖D g p‖ₑ ^ 2 := (hDm hg).eNorm.pow_const _
+    rw [h2, varianceForm, lintegral_prod _ hmeas.aemeasurable]
+    simp only [hD, eNorm_mul, eNorm_norm, mul_pow]
+  have hDfin : eLpNorm (D f) 2 (μ.prod μ) ≠ ⊤ := by
+    intro htop
+    have hle := varianceForm_le hK hC hf
+    rw [hDV hf, htop, ENNReal.top_pow two_ne_zero,
+      ENNReal.mul_top (ENNReal.inv_ne_zero.2 ENNReal.ofNat_ne_top), top_le_iff] at hle
+    exact ENNReal.mul_ne_top (ENNReal.mul_ne_top ENNReal.ofNat_ne_top ENNReal.ofReal_ne_top)
+      (ENNReal.pow_ne_top hf2.eLpNorm_ne_top) hle
+  have hDe : Tendsto (fun k ↦ eLpNorm (D (u k - f)) 2 (μ.prod μ)) atTop (𝓝 0) := by
+    have hsq : Tendsto (fun k ↦ eLpNorm (D (u k - f)) 2 (μ.prod μ) ^ 2) atTop (𝓝 0) := by
+      have hb : Tendsto (fun k ↦ 2 * (2 * ENNReal.ofReal C * eLpNorm (u k - f) 2 μ ^ 2)) atTop
+          (𝓝 (2 * (2 * ENNReal.ofReal C * 0 ^ 2))) := by
+        refine ENNReal.Tendsto.const_mul (ENNReal.Tendsto.const_mul
+          (ENNReal.Tendsto.pow (n := 2) hlim) (.inr ?_)) (.inr ENNReal.ofNat_ne_top)
+        exact ENNReal.mul_ne_top ENNReal.ofNat_ne_top ENNReal.ofReal_ne_top
+      simp only [ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow, mul_zero] at hb
+      refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds hb (fun _ ↦ zero_le)
+        fun k ↦ ?_
+      have hm := (hum k).sub hf
+      have hle := mul_le_mul_right (varianceForm_le hK hC hm) 2
+      rwa [hDV hm, ← mul_assoc, ENNReal.mul_inv_cancel two_ne_zero ENNReal.ofNat_ne_top,
+        one_mul] at hle
+    have hroot (a : ℝ≥0∞) : (a ^ 2) ^ (2⁻¹ : ℝ) = a := by
+      exact_mod_cast ENNReal.pow_rpow_inv_natCast two_ne_zero a
+    have h1 := hsq.ennrpow_const (2⁻¹ : ℝ)
+    rw [ENNReal.zero_rpow_of_pos (by norm_num)] at h1
+    simpa only [hroot] using h1
+  have hDlim : Tendsto (fun k ↦ eLpNorm (D (u k)) 2 (μ.prod μ)) atTop
+      (𝓝 (eLpNorm (D f) 2 (μ.prod μ))) := by
+    have hlow := ENNReal.Tendsto.sub (tendsto_const_nhds (x := eLpNorm (D f) 2 (μ.prod μ))) hDe
+      (.inl hDfin)
+    have hup := (tendsto_const_nhds (x := eLpNorm (D f) 2 (μ.prod μ))).add hDe
+    rw [tsub_zero] at hlow
+    rw [add_zero] at hup
+    refine tendsto_of_tendsto_of_tendsto_of_le_of_le hlow hup (fun k ↦ ?_) fun k ↦ ?_
+    · refine tsub_le_iff_right.2 ?_
+      have heq : D f = D (u k) - D (u k - f) := by
+        funext p
+        simp only [hD, Pi.sub_apply]
+        ring
+      rw [heq]
+      exact eLpNorm_sub_le one_le_two
+    · have heq : D (u k) = D f + D (u k - f) := by
+        funext p
+        simp only [hD, Pi.add_apply, Pi.sub_apply]
+        ring
+      rw [heq]
+      exact eLpNorm_add_le one_le_two
+  have ht := ENNReal.Tendsto.const_mul (a := 2⁻¹) (ENNReal.Tendsto.pow (n := 2) hDlim)
+    (.inr (ENNReal.inv_ne_top.2 two_ne_zero))
+  rw [← hDV hf] at ht
+  exact ht.congr fun k ↦ (hDV (hum k)).symm
+
 section Infinite
 
 variable {Ω X : Type*} [MeasurableSpace Ω] {P : Measure Ω} [TopologicalSpace X]
@@ -208,12 +293,158 @@ private theorem momentTwo_prod (hK : IsProjectionKernel μ K) {B B' : Set X}
   have h : (fun x : X ↦ (x, x)) ⁻¹' (B ×ˢ B') = B ∩ B' := rfl
   rw [h, withDensity_apply _ (hB.inter hB')]
 
+/-- The measurable sets with compact closure generate the σ-algebra of a σ-compact Hausdorff
+space. -/
+private theorem generateFrom_measurableSet_isCompact_closure :
+    MeasurableSpace.generateFrom {B : Set X | MeasurableSet B ∧ IsCompact (closure B)} =
+      ‹MeasurableSpace X› := by
+  refine le_antisymm (MeasurableSpace.generateFrom_le fun B hB ↦ hB.1) fun s hs ↦ ?_
+  have hs' : s = ⋃ n, s ∩ compactCovering X n := by
+    rw [← inter_iUnion, iUnion_compactCovering, inter_univ]
+  rw [hs']
+  refine MeasurableSet.iUnion fun n ↦ MeasurableSpace.measurableSet_generateFrom ?_
+  exact ⟨hs.inter (isCompact_compactCovering X n).measurableSet,
+    (isCompact_compactCovering X n).of_isClosed_subset isClosed_closure
+      (closure_minimal inter_subset_right (isCompact_compactCovering X n).isClosed)⟩
+
+omit [TopologicalSpace X] [LocallyCompactSpace X] [SecondCountableTopology X] [T2Space X]
+  [BorelSpace X] in
+/-- Expansion of `𝔼 ν(B₁ ∪ D) ν(B₂ ∪ D)` for a random measure `ν`, with `B₁`, `B₂` disjoint from
+`D`. -/
+private theorem lintegral_measure_union_mul_union {ν : Ω → Measure X}
+    (hν : ∀ A : Set X, MeasurableSet A → Measurable fun ω ↦ ν ω A) {B₁ B₂ D : Set X}
+    (h1 : MeasurableSet B₁) (h2 : MeasurableSet B₂) (hD : MeasurableSet D)
+    (hd1 : Disjoint B₁ D) (hd2 : Disjoint B₂ D) :
+    ∫⁻ ω, ν ω (B₁ ∪ D) * ν ω (B₂ ∪ D) ∂P =
+      (∫⁻ ω, ν ω B₁ * ν ω B₂ ∂P) + (∫⁻ ω, ν ω B₁ * ν ω D ∂P) +
+        (∫⁻ ω, ν ω D * ν ω B₂ ∂P) + ∫⁻ ω, ν ω D * ν ω D ∂P := by
+  have hexp (ω : Ω) : ν ω (B₁ ∪ D) * ν ω (B₂ ∪ D)
+      = ν ω B₁ * ν ω B₂ + ν ω B₁ * ν ω D + ν ω D * ν ω B₂ + ν ω D * ν ω D := by
+    rw [measure_union hd1 hD, measure_union hd2 hD]
+    ring
+  have m1 : Measurable fun ω ↦ ν ω B₁ * ν ω B₂ := (hν _ h1).mul (hν _ h2)
+  have m2 : Measurable fun ω ↦ ν ω B₁ * ν ω D := (hν _ h1).mul (hν _ hD)
+  have m3 : Measurable fun ω ↦ ν ω D * ν ω B₂ := (hν _ hD).mul (hν _ h2)
+  have m12 : Measurable fun ω ↦ ν ω B₁ * ν ω B₂ + ν ω B₁ * ν ω D := m1.add m2
+  have m123 : Measurable fun ω ↦ ν ω B₁ * ν ω B₂ + ν ω B₁ * ν ω D + ν ω D * ν ω B₂ :=
+    m12.add m3
+  simp_rw [hexp]
+  rw [lintegral_add_left m123, lintegral_add_left m12, lintegral_add_left m1]
+
+omit [TopologicalSpace X] [LocallyCompactSpace X] [SecondCountableTopology X] [T2Space X]
+  [BorelSpace X] [IsLocallyFiniteMeasure μ] in
+/-- The integral on `(B₁ ∪ D) × (B₂ ∪ D)`, with `B₁`, `B₂` disjoint from `D`, is the sum of the
+integrals on four rectangles. -/
+private theorem setLIntegral_setLIntegral_union [SFinite μ] {q : X × X → ℝ≥0∞} (hq : Measurable q)
+    {B₁ B₂ D : Set X} (hD : MeasurableSet D) (hd1 : Disjoint B₁ D) (hd2 : Disjoint B₂ D) :
+    ∫⁻ x in B₁ ∪ D, ∫⁻ y in B₂ ∪ D, q (x, y) ∂μ ∂μ =
+      (∫⁻ x in B₁, ∫⁻ y in B₂, q (x, y) ∂μ ∂μ) + (∫⁻ x in B₁, ∫⁻ y in D, q (x, y) ∂μ ∂μ) +
+        (∫⁻ x in D, ∫⁻ y in B₂, q (x, y) ∂μ ∂μ) + ∫⁻ x in D, ∫⁻ y in D, q (x, y) ∂μ ∂μ := by
+  have hin (A : Set X) : Measurable fun x ↦ ∫⁻ y in A, q (x, y) ∂μ := hq.lintegral_prod_right'
+  have hsplit (x : X) : ∫⁻ y in B₂ ∪ D, q (x, y) ∂μ
+      = (∫⁻ y in B₂, q (x, y) ∂μ) + ∫⁻ y in D, q (x, y) ∂μ := lintegral_union hD hd2
+  simp_rw [hsplit]
+  rw [lintegral_union hD hd1, lintegral_add_left (hin _), lintegral_add_left (hin _), ← add_assoc]
+
+omit [LocallyCompactSpace X] [T2Space X] [BorelSpace X] in
+/-- The second moment measure of the random point measure and `momentTwo` agree on the rectangles
+with bounded sides. -/
+private theorem comp_prod_pointKernel_apply_prod (h : TauCeti.IsDeterminantal P N K μ)
+    (hK : IsProjectionKernel μ K) [IsSFiniteKernel (pointKernel N h.measurable)]
+    {B B' : Set X} (hB : MeasurableSet B) (hBc : IsCompact (closure B)) (hB' : MeasurableSet B')
+    (hB'c : IsCompact (closure B')) :
+    ((pointKernel N h.measurable ×ₖ pointKernel N h.measurable) ∘ₘ P) (B ×ˢ B') =
+      momentTwo μ K (B ×ˢ B') := by
+  set κ := pointKernel N h.measurable
+  set D := B ∩ B' with hDdef
+  have hD : MeasurableSet D := hB.inter hB'
+  have hDc : IsCompact (closure D) :=
+    hBc.of_isClosed_subset isClosed_closure (closure_mono inter_subset_left)
+  have h1 : MeasurableSet (B \ D) := hB.diff hD
+  have h1c : IsCompact (closure (B \ D)) :=
+    hBc.of_isClosed_subset isClosed_closure (closure_mono sdiff_subset)
+  have h2 : MeasurableSet (B' \ D) := hB'.diff hD
+  have h2c : IsCompact (closure (B' \ D)) :=
+    hB'c.of_isClosed_subset isClosed_closure (closure_mono sdiff_subset)
+  have hBD : B = B \ D ∪ D := (sdiff_union_of_subset inter_subset_left).symm
+  have hB'D : B' = B' \ D ∪ D := (sdiff_union_of_subset inter_subset_right).symm
+  have hd1 : Disjoint (B \ D) D := disjoint_sdiff_left
+  have hd2 : Disjoint (B' \ D) D := disjoint_sdiff_left
+  have hd12 : Disjoint (B \ D) (B' \ D) :=
+    disjoint_left.2 fun x hx hx' ↦ hx.2 ⟨hx.1, hx'.1⟩
+  have hcm (A : Set X) (hA : MeasurableSet A) : Measurable fun ω ↦ (N ω : Measure X) A :=
+    (Measure.measurable_coe hA).comp
+      (TauCeti.PointMeasure.measurable_toMeasure.comp h.measurable)
+  have hcnt (A : Set X) (ω : Ω) : (N ω : Measure X) A = ((N ω).count A : ℝ≥0∞) :=
+    (TauCeti.PointMeasure.coe_count _ _).symm
+  have hq (x y : X) : ENNReal.ofReal (RCLike.re (K x x * K y y - K x y * K y x))
+      = ENNReal.ofReal (intensityTwo K (x, y)) := by
+    congr 1
+    rw [← hK.conj_apply x y, Complex.mul_conj, ← hK.ofReal_re_apply_self x,
+      ← hK.ofReal_re_apply_self y, intensityTwo, Complex.sq_norm]
+    simp
+  -- disjoint sides: the second factorial moment
+  have hmix {A A' : Set X} (hA : MeasurableSet A) (hAc : IsCompact (closure A))
+      (hA' : MeasurableSet A') (hA'c : IsCompact (closure A')) (hd : Disjoint A A') :
+      ∫⁻ ω, (N ω : Measure X) A * (N ω : Measure X) A' ∂P
+        = ∫⁻ x in A, ∫⁻ y in A', ENNReal.ofReal (intensityTwo K (x, y)) ∂μ ∂μ := by
+    simp_rw [hcnt, ← hq]
+    exact h.lintegral_count_mul_count hA hAc hA' hA'c hd
+  -- the same side: the intensity is added
+  have hsq : ∫⁻ ω, (N ω : Measure X) D * (N ω : Measure X) D ∂P
+      = (∫⁻ x in D, ENNReal.ofReal (K x x).re ∂μ)
+        + ∫⁻ x in D, ∫⁻ y in D, ENNReal.ofReal (intensityTwo K (x, y)) ∂μ ∂μ := by
+    simp_rw [← sq, hcnt, ← hq]
+    exact h.lintegral_count_sq hD hDc
+  have hL : ((κ ×ₖ κ) ∘ₘ P) (B ×ˢ B')
+      = ∫⁻ ω, (N ω : Measure X) B * (N ω : Measure X) B' ∂P := by
+    rw [Measure.bind_apply (hB.prod hB') (Kernel.aemeasurable _)]
+    exact lintegral_congr fun ω ↦ Kernel.prod_apply_prod
+  have hsplit : ∫⁻ x in B, ∫⁻ y in B', ENNReal.ofReal (intensityTwo K (x, y)) ∂μ ∂μ
+      = (∫⁻ x in B \ D, ∫⁻ y in B' \ D, ENNReal.ofReal (intensityTwo K (x, y)) ∂μ ∂μ)
+        + (∫⁻ x in B \ D, ∫⁻ y in D, ENNReal.ofReal (intensityTwo K (x, y)) ∂μ ∂μ)
+        + (∫⁻ x in D, ∫⁻ y in B' \ D, ENNReal.ofReal (intensityTwo K (x, y)) ∂μ ∂μ)
+        + ∫⁻ x in D, ∫⁻ y in D, ENNReal.ofReal (intensityTwo K (x, y)) ∂μ ∂μ := by
+    conv_lhs => rw [hBD, hB'D]
+    exact setLIntegral_setLIntegral_union (measurable_intensityTwo hK).ennreal_ofReal hD hd1 hd2
+  have hprod : ∫⁻ ω, (N ω : Measure X) B * (N ω : Measure X) B' ∂P
+      = (∫⁻ ω, (N ω : Measure X) (B \ D) * (N ω : Measure X) (B' \ D) ∂P)
+        + (∫⁻ ω, (N ω : Measure X) (B \ D) * (N ω : Measure X) D ∂P)
+        + (∫⁻ ω, (N ω : Measure X) D * (N ω : Measure X) (B' \ D) ∂P)
+        + ∫⁻ ω, (N ω : Measure X) D * (N ω : Measure X) D ∂P := by
+    conv_lhs => rw [hBD, hB'D]
+    exact lintegral_measure_union_mul_union (ν := fun ω ↦ (N ω : Measure X)) hcm h1 h2 hD hd1 hd2
+  rw [hL, momentTwo_prod hK hB hB', hsplit, ← hDdef, hprod, hmix h1 h1c h2 h2c hd12,
+    hmix h1 h1c hD hDc hd1, hmix hD hDc h2 h2c hd2.symm, hsq]
+  ring
+
+omit [LocallyCompactSpace X] in
+/-- `momentTwo` is finite on the squares of compact sets. -/
+private theorem momentTwo_prod_self_ne_top (hK : IsProjectionKernel μ K) {C : ℝ}
+    (hC : ∀ x, (K x x).re ≤ C) {A : Set X} (hA : IsCompact A) : momentTwo μ K (A ×ˢ A) ≠ ⊤ := by
+  have hμ : μ A ≠ ⊤ := hA.measure_lt_top.ne
+  have hρ (x : X) : ENNReal.ofReal (K x x).re ≤ ENNReal.ofReal C :=
+    ENNReal.ofReal_le_ofReal (hC x)
+  have hQ (x y : X) : ENNReal.ofReal (intensityTwo K (x, y))
+      ≤ ENNReal.ofReal C * ENNReal.ofReal C := by
+    refine (ENNReal.ofReal_le_ofReal (sub_le_self _ (sq_nonneg _))).trans ?_
+    rw [ENNReal.ofReal_mul (hK.re_apply_self_nonneg _)]
+    exact mul_le_mul' (hρ _) (hρ _)
+  rw [momentTwo_prod hK hA.measurableSet hA.measurableSet]
+  refine ENNReal.add_ne_top.2 ⟨?_, ?_⟩
+  · refine ne_top_of_le_ne_top ?_ (lintegral_mono fun x ↦ lintegral_mono fun y ↦ hQ x y)
+    simp_rw [setLIntegral_const]
+    exact ENNReal.mul_ne_top (ENNReal.mul_ne_top
+      (ENNReal.mul_ne_top ENNReal.ofReal_ne_top ENNReal.ofReal_ne_top) hμ) hμ
+  · refine ne_top_of_le_ne_top ?_ (lintegral_mono hρ)
+    rw [setLIntegral_const, inter_self]
+    exact ENNReal.mul_ne_top ENNReal.ofReal_ne_top hμ
+
 /-- The second moment measure of the random point measure is `momentTwo`. -/
 private theorem comp_prod_pointKernel (h : TauCeti.IsDeterminantal P N K μ)
     (hK : IsProjectionKernel μ K) {C : ℝ} (hC : ∀ x, (K x x).re ≤ C)
     [IsSFiniteKernel (pointKernel N h.measurable)] :
     (pointKernel N h.measurable ×ₖ pointKernel N h.measurable) ∘ₘ P = momentTwo μ K := by
-  set κ := pointKernel N h.measurable
   set W : Set (Set X) := {B | MeasurableSet B ∧ IsCompact (closure B)}
   have hcc (n : ℕ) : compactCovering X n ∈ W :=
     ⟨(isCompact_compactCovering X n).measurableSet, by
@@ -221,123 +452,14 @@ private theorem comp_prod_pointKernel (h : TauCeti.IsDeterminantal P N K μ)
       exact isCompact_compactCovering X n⟩
   have hinter : ∀ B ∈ W, ∀ B' ∈ W, B ∩ B' ∈ W := fun B hB B' hB' ↦
     ⟨hB.1.inter hB'.1, hB.2.of_isClosed_subset isClosed_closure (closure_mono inter_subset_left)⟩
-  have hdiff : ∀ B ∈ W, ∀ B', MeasurableSet B' → B \ B' ∈ W := fun B hB B' hB' ↦
-    ⟨hB.1.diff hB', hB.2.of_isClosed_subset isClosed_closure (closure_mono sdiff_subset)⟩
   have hspan : IsCountablySpanning W :=
     ⟨compactCovering X, hcc, iUnion_compactCovering X⟩
-  have hgen : MeasurableSpace.generateFrom W = ‹MeasurableSpace X› := by
-    refine le_antisymm (MeasurableSpace.generateFrom_le fun B hB ↦ hB.1) fun s hs ↦ ?_
-    have hs' : s = ⋃ n, s ∩ compactCovering X n := by
-      rw [← inter_iUnion, iUnion_compactCovering, inter_univ]
-    rw [hs']
-    refine MeasurableSet.iUnion fun n ↦ MeasurableSpace.measurableSet_generateFrom ?_
-    rw [inter_comm]
-    exact ⟨(hcc n).1.inter hs,
-      (hcc n).2.of_isClosed_subset isClosed_closure (closure_mono inter_subset_left)⟩
-  have hrect : ∀ B ∈ W, ∀ B' ∈ W, ((κ ×ₖ κ) ∘ₘ P) (B ×ˢ B') = momentTwo μ K (B ×ˢ B') := by
-    intro B hB B' hB'
-    have hD := hinter B hB B' hB'
-    set D := B ∩ B' with hDdef
-    have h1 := hdiff B hB D hD.1
-    have h2 := hdiff B' hB' D hD.1
-    have hBD : B = B \ D ∪ D := (sdiff_union_of_subset inter_subset_left).symm
-    have hB'D : B' = B' \ D ∪ D := (sdiff_union_of_subset inter_subset_right).symm
-    have hd1 : Disjoint (B \ D) D := disjoint_sdiff_left
-    have hd2 : Disjoint (B' \ D) D := disjoint_sdiff_left
-    have hd12 : Disjoint (B \ D) (B' \ D) :=
-      disjoint_left.2 fun x hx hx' ↦ hx.2 ⟨hx.1, hx'.1⟩
-    have hcm {A : Set X} (hA : MeasurableSet A) :
-        Measurable fun ω ↦ (N ω : Measure X) A :=
-      (Measure.measurable_coe hA).comp
-        (TauCeti.PointMeasure.measurable_toMeasure.comp h.measurable)
-    have hcnt (A : Set X) (ω : Ω) : (N ω : Measure X) A = ((N ω).count A : ℝ≥0∞) :=
-      (TauCeti.PointMeasure.coe_count _ _).symm
-    have hq (x y : X) : ENNReal.ofReal (RCLike.re (K x x * K y y - K x y * K y x))
-        = ENNReal.ofReal (intensityTwo K (x, y)) := by
-      congr 1
-      rw [← hK.conj_apply x y, Complex.mul_conj, ← hK.ofReal_re_apply_self x,
-        ← hK.ofReal_re_apply_self y, intensityTwo, Complex.sq_norm]
-      simp
-    have hmix {A A' : Set X} (hA : A ∈ W) (hA' : A' ∈ W) (hd : Disjoint A A') :
-        ∫⁻ ω, (N ω : Measure X) A * (N ω : Measure X) A' ∂P
-          = ∫⁻ x in A, ∫⁻ y in A', ENNReal.ofReal (intensityTwo K (x, y)) ∂μ ∂μ := by
-      simp_rw [hcnt, ← hq]
-      exact h.lintegral_count_mul_count hA.1 hA.2 hA'.1 hA'.2 hd
-    have hsq : ∫⁻ ω, (N ω : Measure X) D * (N ω : Measure X) D ∂P
-        = (∫⁻ x in D, ENNReal.ofReal (K x x).re ∂μ)
-          + ∫⁻ x in D, ∫⁻ y in D, ENNReal.ofReal (intensityTwo K (x, y)) ∂μ ∂μ := by
-      simp_rw [← sq, hcnt, ← hq]
-      exact h.lintegral_count_sq hD.1 hD.2
-    have hqm : Measurable fun p : X × X ↦ ENNReal.ofReal (intensityTwo K p) :=
-      (measurable_intensityTwo hK).ennreal_ofReal
-    have hin (A : Set X) : Measurable fun x ↦
-        ∫⁻ y in A, ENNReal.ofReal (intensityTwo K (x, y)) ∂μ :=
-      hqm.lintegral_prod_right'
-    have hsplit (x : X) : ∫⁻ y in B', ENNReal.ofReal (intensityTwo K (x, y)) ∂μ
-        = (∫⁻ y in B' \ D, ENNReal.ofReal (intensityTwo K (x, y)) ∂μ)
-          + ∫⁻ y in D, ENNReal.ofReal (intensityTwo K (x, y)) ∂μ := by
-      conv_lhs => rw [hB'D]
-      exact lintegral_union hD.1 hd2
-    have hsplit' : ∫⁻ x in B, ∫⁻ y in B', ENNReal.ofReal (intensityTwo K (x, y)) ∂μ ∂μ
-        = (∫⁻ x in B \ D, ∫⁻ y in B' \ D, ENNReal.ofReal (intensityTwo K (x, y)) ∂μ ∂μ)
-          + (∫⁻ x in B \ D, ∫⁻ y in D, ENNReal.ofReal (intensityTwo K (x, y)) ∂μ ∂μ)
-          + (∫⁻ x in D, ∫⁻ y in B' \ D, ENNReal.ofReal (intensityTwo K (x, y)) ∂μ ∂μ)
-          + ∫⁻ x in D, ∫⁻ y in D, ENNReal.ofReal (intensityTwo K (x, y)) ∂μ ∂μ := by
-      simp_rw [hsplit]
-      conv_lhs => rw [hBD]
-      rw [lintegral_union hD.1 hd1, lintegral_add_left (hin _), lintegral_add_left (hin _),
-        ← add_assoc]
-    have hL : ((κ ×ₖ κ) ∘ₘ P) (B ×ˢ B')
-        = ∫⁻ ω, (N ω : Measure X) B * (N ω : Measure X) B' ∂P := by
-      rw [Measure.bind_apply (hB.1.prod hB'.1) (Kernel.aemeasurable _)]
-      exact lintegral_congr fun ω ↦ Kernel.prod_apply_prod
-    have hexp (ω : Ω) : (N ω : Measure X) B * (N ω : Measure X) B'
-        = (N ω : Measure X) (B \ D) * (N ω : Measure X) (B' \ D)
-          + (N ω : Measure X) (B \ D) * (N ω : Measure X) D
-          + (N ω : Measure X) D * (N ω : Measure X) (B' \ D)
-          + (N ω : Measure X) D * (N ω : Measure X) D := by
-      have e1 : (N ω : Measure X) B = (N ω : Measure X) (B \ D) + (N ω : Measure X) D := by
-        conv_lhs => rw [hBD]
-        exact measure_union hd1 hD.1
-      have e2 : (N ω : Measure X) B' = (N ω : Measure X) (B' \ D) + (N ω : Measure X) D := by
-        conv_lhs => rw [hB'D]
-        exact measure_union hd2 hD.1
-      rw [e1, e2]
-      ring
-    rw [hL, momentTwo_prod hK hB.1 hB'.1, hsplit', ← hDdef]
-    simp_rw [hexp]
-    have m1 : Measurable fun ω ↦ (N ω : Measure X) (B \ D) * (N ω : Measure X) (B' \ D) :=
-      (hcm h1.1).mul (hcm h2.1)
-    have m2 : Measurable fun ω ↦ (N ω : Measure X) (B \ D) * (N ω : Measure X) D :=
-      (hcm h1.1).mul (hcm hD.1)
-    have m3 : Measurable fun ω ↦ (N ω : Measure X) D * (N ω : Measure X) (B' \ D) :=
-      (hcm hD.1).mul (hcm h2.1)
-    have m12 : Measurable fun ω ↦ (N ω : Measure X) (B \ D) * (N ω : Measure X) (B' \ D)
-        + (N ω : Measure X) (B \ D) * (N ω : Measure X) D := m1.add m2
-    have m123 : Measurable fun ω ↦ (N ω : Measure X) (B \ D) * (N ω : Measure X) (B' \ D)
-        + (N ω : Measure X) (B \ D) * (N ω : Measure X) D
-        + (N ω : Measure X) D * (N ω : Measure X) (B' \ D) := m12.add m3
-    rw [lintegral_add_left m123, lintegral_add_left m12,
-      lintegral_add_left m1, hmix h1 h2 hd12, hmix h1 hD hd1, hmix hD h2 hd2.symm, hsq]
-    ring
-  have hfin (n : ℕ) : momentTwo μ K (compactCovering X n ×ˢ compactCovering X n) ≠ ⊤ := by
-    have hμ : μ (compactCovering X n) ≠ ⊤ := (isCompact_compactCovering X n).measure_lt_top.ne
-    have hρ (x : X) : ENNReal.ofReal (K x x).re ≤ ENNReal.ofReal C :=
-      ENNReal.ofReal_le_ofReal (hC x)
-    have hQ (x y : X) : ENNReal.ofReal (intensityTwo K (x, y))
-        ≤ ENNReal.ofReal C * ENNReal.ofReal C := by
-      refine (ENNReal.ofReal_le_ofReal (sub_le_self _ (sq_nonneg _))).trans ?_
-      rw [ENNReal.ofReal_mul (hK.re_apply_self_nonneg _)]
-      exact mul_le_mul' (hρ _) (hρ _)
-    rw [momentTwo_prod hK (hcc n).1 (hcc n).1]
-    refine ENNReal.add_ne_top.2 ⟨?_, ?_⟩
-    · refine ne_top_of_le_ne_top ?_ (lintegral_mono fun x ↦ lintegral_mono fun y ↦ hQ x y)
-      simp_rw [setLIntegral_const]
-      exact ENNReal.mul_ne_top (ENNReal.mul_ne_top
-        (ENNReal.mul_ne_top ENNReal.ofReal_ne_top ENNReal.ofReal_ne_top) hμ) hμ
-    · refine ne_top_of_le_ne_top ?_ (lintegral_mono hρ)
-      rw [setLIntegral_const, inter_self]
-      exact ENNReal.mul_ne_top ENNReal.ofReal_ne_top hμ
+  have hgen : MeasurableSpace.generateFrom W = ‹MeasurableSpace X› :=
+    generateFrom_measurableSet_isCompact_closure
+  have hrect : ∀ B ∈ W, ∀ B' ∈ W,
+      ((pointKernel N h.measurable ×ₖ pointKernel N h.measurable) ∘ₘ P) (B ×ˢ B') =
+        momentTwo μ K (B ×ˢ B') := fun B hB B' hB' ↦
+    comp_prod_pointKernel_apply_prod h hK hB.1 hB.2 hB'.1 hB'.2
   refine Measure.ext_of_generateFrom_of_iUnion (image2 (· ×ˢ ·) W W)
     (fun n ↦ compactCovering X n ×ˢ compactCovering X n)
     (generateFrom_eq_prod hgen hgen hspan hspan).symm ?_ ?_
@@ -350,28 +472,27 @@ private theorem comp_prod_pointKernel (h : TauCeti.IsDeterminantal P N K μ)
       (fun _ _ hmn ↦ compactCovering_subset X hmn) |>.trans (by
         rw [iUnion_compactCovering, univ_prod_univ])
   · rw [hrect _ (hcc n) _ (hcc n)]
-    exact hfin n
+    exact momentTwo_prod_self_ne_top hK hC (isCompact_compactCovering X n)
   · rintro _ ⟨B, hB, B', hB', rfl⟩
     exact hrect B hB B' hB'
 
-/-- Formula (2) for an infinite process and `f ∈ L¹ ∩ L²`. -/
-theorem evariance_pointStat (h : TauCeti.IsDeterminantal P N K μ) (hK : IsProjectionKernel μ K)
-    {C : ℝ} (hC : ∀ x, (K x x).re ≤ C) {f : X → ℝ} (hf : Measurable f) (hf1 : Integrable f μ)
+omit [TopologicalSpace X] [LocallyCompactSpace X] [SecondCountableTopology X] [T2Space X]
+  [BorelSpace X] [IsLocallyFiniteMeasure μ] in
+/-- The integral of `f ⊗ f` for the second moment measure of a determinantal process. -/
+private theorem integral_momentTwo_mul (hK : IsProjectionKernel μ K) {C : ℝ}
+    (hC : ∀ x, (K x x).re ≤ C) {f : X → ℝ} (hf : Measurable f) (hf1 : Integrable f μ)
     (hf2 : MemLp f 2 μ) :
-    MemLp (pointStat N f) 2 P ∧ evariance (pointStat N f) P = varianceForm μ K f := by
-  have := h.isProbabilityMeasure
-  have := isSFiniteKernel_pointKernel (X := X) h.measurable
-  set κ := pointKernel N h.measurable
-  set ρ : X → ℝ := fun x ↦ (K x x).re with hρ
+    Integrable (fun p : X × X ↦ f p.1 * f p.2) (momentTwo μ K) ∧
+      ∫ p, f p.1 * f p.2 ∂momentTwo μ K
+        = (∫ p, intensityTwo K p * (f p.1 * f p.2) ∂μ.prod μ)
+          + ∫ x, (K x x).re * f x ^ 2 ∂μ := by
+  set ρ : X → ℝ := fun x ↦ (K x x).re
   have hρm : Measurable ρ := hK.measurable_re_apply_self
   have hρ0 (x : X) : 0 ≤ ρ x := hK.re_apply_self_nonneg x
   have hρC (x : X) : ‖ρ x‖ ≤ C := by
     rw [Real.norm_of_nonneg (hρ0 x)]
     exact hC x
-  have hKm : Measurable fun p : X × X ↦ K p.1 p.2 := hK.measurable
   have hqm := measurable_intensityTwo hK
-  have hρf : Integrable (fun x ↦ ρ x * f x) μ :=
-    hf1.bdd_mul hρm.aestronglyMeasurable (.of_forall hρC)
   have hρf2 : Integrable (fun x ↦ ρ x * f x ^ 2) μ :=
     hf2.integrable_sq.bdd_mul hρm.aestronglyMeasurable (.of_forall hρC)
   set F : X × X → ℝ := fun p ↦ f p.1 * f p.2 with hF
@@ -383,13 +504,6 @@ theorem evariance_pointStat (h : TauCeti.IsDeterminantal P N K μ) (hK : IsProje
     exact mul_le_mul (hC _) (hC _) (hρ0 _) ((hρ0 p.1).trans (hC _))
   have hqF : Integrable (fun p ↦ intensityTwo K p * F p) (μ.prod μ) :=
     hFi.bdd_mul hqm.aestronglyMeasurable (.of_forall hqC)
-  have hρρF : Integrable (fun p : X × X ↦ (ρ p.1 * f p.1) * (ρ p.2 * f p.2)) (μ.prod μ) :=
-    hρf.mul_prod hρf
-  have hKF : Integrable (fun p : X × X ↦ f p.1 * f p.2 * ‖K p.1 p.2‖ ^ 2) (μ.prod μ) := by
-    refine (hρρF.sub hqF).congr (.of_forall fun p ↦ ?_)
-    simp only [Pi.sub_apply, intensityTwo, hρ, hF]
-    ring
-  -- integrability of `f ⊗ f` for the second moment measure
   have hdm : Measurable fun x : X ↦ (x, x) := measurable_id.prodMk measurable_id
   have hρm' : Measurable fun x ↦ ENNReal.ofReal (ρ x) := hρm.ennreal_ofReal
   have hlt : ∀ᵐ x ∂μ, ENNReal.ofReal (ρ x) < ⊤ := .of_forall fun _ ↦ ENNReal.ofReal_lt_top
@@ -406,6 +520,32 @@ theorem evariance_pointStat (h : TauCeti.IsDeterminantal P N K μ) (hK : IsProje
     refine hρf2.congr (.of_forall fun x ↦ ?_)
     simp only [ENNReal.toReal_ofReal (hρ0 x), smul_eq_mul, Function.comp_apply, hF, sq]
   have hFM : Integrable F (momentTwo μ K) := hi1.add_measure hi2
+  refine ⟨hFM, ?_⟩
+  rw [momentTwo, integral_add_measure hi1 hi2,
+    integral_withDensity_eq_integral_toReal_smul hqm.ennreal_ofReal hlt2,
+    integral_map hdm.aemeasurable hFm.aestronglyMeasurable,
+    integral_withDensity_eq_integral_toReal_smul hρm' hlt]
+  congr 1
+  · exact integral_congr_ae (.of_forall fun p ↦ by
+      simp only [ENNReal.toReal_ofReal (intensityTwo_nonneg hK p), smul_eq_mul, hF])
+  · exact integral_congr_ae (.of_forall fun x ↦ by
+      simp only [ENNReal.toReal_ofReal (hρ0 x), smul_eq_mul, hF, sq]
+      rfl)
+
+/-- The linear statistic of `f ∈ L¹ ∩ L²` is in `L²(P)`, and this is its second moment. -/
+private theorem memLp_pointStat_and_integral_sq (h : TauCeti.IsDeterminantal P N K μ)
+    (hK : IsProjectionKernel μ K) {C : ℝ} (hC : ∀ x, (K x x).re ≤ C) {f : X → ℝ}
+    (hf : Measurable f) (hf1 : Integrable f μ) (hf2 : MemLp f 2 μ) :
+    MemLp (pointStat N f) 2 P ∧
+      ∫ ω, pointStat N f ω ^ 2 ∂P
+        = (∫ p, intensityTwo K p * (f p.1 * f p.2) ∂μ.prod μ)
+          + ∫ x, (K x x).re * f x ^ 2 ∂μ := by
+  have := h.isProbabilityMeasure
+  have := isSFiniteKernel_pointKernel (X := X) h.measurable
+  set κ := pointKernel N h.measurable
+  set F : X × X → ℝ := fun p ↦ f p.1 * f p.2 with hF
+  have hFm : Measurable F := (hf.comp measurable_fst).mul (hf.comp measurable_snd)
+  obtain ⟨hFM, hval⟩ := integral_momentTwo_mul hK hC hf hf1 hf2
   have hM := comp_prod_pointKernel h hK hC
   have hFM' : Integrable F ((κ ×ₖ κ) ∘ₘ P) := by rwa [hM]
   -- the statistic and its square
@@ -422,37 +562,73 @@ theorem evariance_pointStat (h : TauCeti.IsDeterminantal P N K μ) (hK : IsProje
   have hmem : MemLp (pointStat N f) 2 P :=
     (memLp_two_iff_integrable_sq hSm.aestronglyMeasurable).2 hS2
   refine ⟨hmem, ?_⟩
-  have hES2 : ∫ ω, pointStat N f ω ^ 2 ∂P
-      = (∫ p, intensityTwo K p * F p ∂μ.prod μ) + ∫ x, ρ x * f x ^ 2 ∂μ := by
-    simp_rw [hsq]
-    rw [← Measure.integral_bind (Kernel.aemeasurable _) hFM', hM, momentTwo,
-      integral_add_measure hi1 hi2,
-      integral_withDensity_eq_integral_toReal_smul hqm.ennreal_ofReal hlt2,
-      integral_map hdm.aemeasurable hFm.aestronglyMeasurable,
-      integral_withDensity_eq_integral_toReal_smul hρm' hlt]
-    congr 1
-    · exact integral_congr_ae (.of_forall fun p ↦ by
-        simp only [ENNReal.toReal_ofReal (intensityTwo_nonneg hK p), smul_eq_mul])
-    · exact integral_congr_ae (.of_forall fun x ↦ by
-        simp only [ENNReal.toReal_ofReal (hρ0 x), smul_eq_mul, hF, sq])
-  have hES : ∫ ω, pointStat N f ω ∂P = ∫ x, ρ x * f x ∂μ := by
-    have hκP : κ ∘ₘ P = μ.withDensity fun x ↦ ENNReal.ofReal (ρ x) := by
-      have h' := h.intensity_eq_withDensity
-      rwa [Measure.intensity_def] at h'
-    have hfi : Integrable f (κ ∘ₘ P) := by
-      rw [hκP, integrable_withDensity_iff_integrable_smul' hρm' hlt]
-      refine hρf.congr (.of_forall fun x ↦ ?_)
-      simp only [ENNReal.toReal_ofReal (hρ0 x), smul_eq_mul]
-    change ∫ ω, ∫ x, f x ∂κ ω ∂P = _
-    rw [← Measure.integral_bind (Kernel.aemeasurable _) hfi, hκP,
-      integral_withDensity_eq_integral_toReal_smul hρm' hlt]
-    exact integral_congr_ae (.of_forall fun x ↦ by
-      simp only [ENNReal.toReal_ofReal (hρ0 x), smul_eq_mul])
-  have hqint : ∫ p, intensityTwo K p * F p ∂μ.prod μ
+  simp_rw [hsq]
+  rw [← Measure.integral_bind (Kernel.aemeasurable _) hFM', hM]
+  exact hval
+
+/-- The expectation of the linear statistic of `f ∈ L¹`. -/
+private theorem integral_pointStat_eq (h : TauCeti.IsDeterminantal P N K μ)
+    (hK : IsProjectionKernel μ K) {C : ℝ} (hC : ∀ x, (K x x).re ≤ C) {f : X → ℝ}
+    (hf1 : Integrable f μ) : ∫ ω, pointStat N f ω ∂P = ∫ x, (K x x).re * f x ∂μ := by
+  have := isSFiniteKernel_pointKernel (X := X) h.measurable
+  set κ := pointKernel N h.measurable
+  set ρ : X → ℝ := fun x ↦ (K x x).re
+  have hρm : Measurable ρ := hK.measurable_re_apply_self
+  have hρ0 (x : X) : 0 ≤ ρ x := hK.re_apply_self_nonneg x
+  have hρf : Integrable (fun x ↦ ρ x * f x) μ :=
+    hf1.bdd_mul (c := C) hρm.aestronglyMeasurable
+      (.of_forall fun x ↦ (Real.norm_of_nonneg (hρ0 x)).le.trans (hC x))
+  have hρm' : Measurable fun x ↦ ENNReal.ofReal (ρ x) := hρm.ennreal_ofReal
+  have hlt : ∀ᵐ x ∂μ, ENNReal.ofReal (ρ x) < ⊤ := .of_forall fun _ ↦ ENNReal.ofReal_lt_top
+  have hκP : κ ∘ₘ P = μ.withDensity fun x ↦ ENNReal.ofReal (ρ x) := by
+    have h' := h.intensity_eq_withDensity
+    rwa [Measure.intensity_def] at h'
+  have hfi : Integrable f (κ ∘ₘ P) := by
+    rw [hκP, integrable_withDensity_iff_integrable_smul' hρm' hlt]
+    refine hρf.congr (.of_forall fun x ↦ ?_)
+    simp only [ENNReal.toReal_ofReal (hρ0 x), smul_eq_mul]
+  change ∫ ω, ∫ x, f x ∂κ ω ∂P = _
+  rw [← Measure.integral_bind (Kernel.aemeasurable _) hfi, hκP,
+    integral_withDensity_eq_integral_toReal_smul hρm' hlt]
+  exact integral_congr_ae (.of_forall fun x ↦ by
+    simp only [ENNReal.toReal_ofReal (hρ0 x), smul_eq_mul]
+    rfl)
+/-- Formula (2) for an infinite process and `f ∈ L¹ ∩ L²`. -/
+theorem evariance_pointStat (h : TauCeti.IsDeterminantal P N K μ) (hK : IsProjectionKernel μ K)
+    {C : ℝ} (hC : ∀ x, (K x x).re ≤ C) {f : X → ℝ} (hf : Measurable f) (hf1 : Integrable f μ)
+    (hf2 : MemLp f 2 μ) :
+    MemLp (pointStat N f) 2 P ∧ evariance (pointStat N f) P = varianceForm μ K f := by
+  have := h.isProbabilityMeasure
+  obtain ⟨hmem, hES2⟩ := memLp_pointStat_and_integral_sq h hK hC hf hf1 hf2
+  refine ⟨hmem, ?_⟩
+  set ρ : X → ℝ := fun x ↦ (K x x).re with hρ
+  have hρm : Measurable ρ := hK.measurable_re_apply_self
+  have hρ0 (x : X) : 0 ≤ ρ x := hK.re_apply_self_nonneg x
+  have hρC (x : X) : ‖ρ x‖ ≤ C := by
+    rw [Real.norm_of_nonneg (hρ0 x)]
+    exact hC x
+  have hρf : Integrable (fun x ↦ ρ x * f x) μ :=
+    hf1.bdd_mul hρm.aestronglyMeasurable (.of_forall hρC)
+  have hρf2 : Integrable (fun x ↦ ρ x * f x ^ 2) μ :=
+    hf2.integrable_sq.bdd_mul hρm.aestronglyMeasurable (.of_forall hρC)
+  have hqF : Integrable (fun p ↦ intensityTwo K p * (f p.1 * f p.2)) (μ.prod μ) := by
+    refine (hf1.mul_prod hf1).bdd_mul (c := C * C)
+      (measurable_intensityTwo hK).aestronglyMeasurable (.of_forall fun p ↦ ?_)
+    rw [Real.norm_of_nonneg (intensityTwo_nonneg hK p)]
+    refine (sub_le_self _ (sq_nonneg _)).trans ?_
+    exact mul_le_mul (hC _) (hC _) (hρ0 _) ((hρ0 p.1).trans (hC _))
+  have hρρF : Integrable (fun p : X × X ↦ (ρ p.1 * f p.1) * (ρ p.2 * f p.2)) (μ.prod μ) :=
+    hρf.mul_prod hρf
+  have hKF : Integrable (fun p : X × X ↦ f p.1 * f p.2 * ‖K p.1 p.2‖ ^ 2) (μ.prod μ) := by
+    refine (hρρF.sub hqF).congr (.of_forall fun p ↦ ?_)
+    simp only [Pi.sub_apply, intensityTwo, hρ]
+    ring
+  have hES : ∫ ω, pointStat N f ω ∂P = ∫ x, ρ x * f x ∂μ := integral_pointStat_eq h hK hC hf1
+  have hqint : ∫ p, intensityTwo K p * (f p.1 * f p.2) ∂μ.prod μ
       = (∫ x, ρ x * f x ∂μ) ^ 2 - ∫ x, ∫ y, f x * f y * ‖K x y‖ ^ 2 ∂μ ∂μ := by
     rw [sq, ← integral_prod_mul, integral_integral hKF, ← integral_sub hρρF hKF]
     refine integral_congr_ae (.of_forall fun p ↦ ?_)
-    simp only [intensityTwo, hρ, hF]
+    simp only [intensityTwo, hρ]
     ring
   have hvar : variance (pointStat N f) P
       = 1 / 2 * ∫ p : X × X, (f p.1 - f p.2) ^ 2 * ‖K p.1 p.2‖ ^ 2 ∂μ.prod μ := by
@@ -466,15 +642,7 @@ theorem evariance_pointStat (h : TauCeti.IsDeterminantal P N K μ) (hK : IsProje
   have hi' : Integrable (fun p : X × X ↦ (f p.1 - f p.2) ^ 2 * ‖K p.1 p.2‖ ^ 2) (μ.prod μ) := by
     have hi := hK.integrable_norm_sub_sq hf.aestronglyMeasurable (by simpa using hρf2)
     simpa using hi
-  rw [← hmem.ofReal_variance_eq, hvar, ENNReal.ofReal_mul (by norm_num),
-    ofReal_integral_eq_lintegral_ofReal hi' (.of_forall fun p ↦ by positivity), varianceForm,
-    lintegral_prod _ (by fun_prop)]
-  congr 1
-  · rw [one_div, ENNReal.ofReal_inv_of_pos two_pos]; simp
-  · refine lintegral_congr fun x ↦ lintegral_congr fun y ↦ ?_
-    rw [ENNReal.ofReal_mul (sq_nonneg _), ← sq_abs, ENNReal.ofReal_pow (abs_nonneg _),
-      ENNReal.ofReal_pow (norm_nonneg _), ← Real.norm_eq_abs, ofReal_norm,
-      ofReal_norm]
+  rw [← hmem.ofReal_variance_eq, hvar, ofReal_half_integral_eq_varianceForm hK hf hi']
 
 /-- The square of the `L²(P)` norm of the centred statistic of `u ∈ L¹ ∩ L²` is the quadratic
 form of the variance. -/
@@ -652,72 +820,9 @@ theorem IsCentredStat.evariance_eq {f : X → ℝ} {Y : Ω → ℝ} (hY : IsCent
       (Lp.tendsto_Lp_iff_tendsto_eLpNorm'' Z hZ Y hYm).2 hZlim
     have h2 := ht.eNorm
     simpa only [Lp.eNorm_toLp] using h2
-  -- the quadratic form is the square of an `L²(μ ⊗ μ)` norm
-  set D : (X → ℝ) → X × X → ℝ := fun g p ↦ (g p.1 - g p.2) * ‖K p.1 p.2‖ with hD
-  have hKm : Measurable fun p : X × X ↦ K p.1 p.2 := hK.measurable
-  have hDm {g : X → ℝ} (hg : Measurable g) : Measurable (D g) :=
-    ((hg.comp measurable_fst).sub (hg.comp measurable_snd)).mul hKm.norm
-  have hDV {g : X → ℝ} (hg : Measurable g) :
-      varianceForm μ K g = 2⁻¹ * eLpNorm (D g) 2 (μ.prod μ) ^ 2 := by
-    have h2 := eLpNorm_nnreal_pow_eq_lintegral (μ := μ.prod μ) (p := 2) (f := D g) two_ne_zero
-      (hDm hg).aestronglyMeasurable
-    simp only [ENNReal.coe_ofNat, NNReal.coe_ofNat, ENNReal.rpow_ofNat] at h2
-    have hmeas : Measurable fun p : X × X ↦ ‖D g p‖ₑ ^ 2 := (hDm hg).eNorm.pow_const _
-    rw [h2, varianceForm, lintegral_prod _ hmeas.aemeasurable]
-    simp only [hD, eNorm_mul, eNorm_norm, mul_pow]
-  have hDfin : eLpNorm (D f) 2 (μ.prod μ) ≠ ⊤ := by
-    intro htop
-    have hle := varianceForm_le hK hC hf
-    rw [hDV hf, htop, ENNReal.top_pow two_ne_zero,
-      ENNReal.mul_top (ENNReal.inv_ne_zero.2 ENNReal.ofNat_ne_top), top_le_iff] at hle
-    exact ENNReal.mul_ne_top (ENNReal.mul_ne_top ENNReal.ofNat_ne_top ENNReal.ofReal_ne_top)
-      (ENNReal.pow_ne_top hf2.eLpNorm_ne_top) hle
-  have hDe : Tendsto (fun k ↦ eLpNorm (D (u k - f)) 2 (μ.prod μ)) atTop (𝓝 0) := by
-    have hsq : Tendsto (fun k ↦ eLpNorm (D (u k - f)) 2 (μ.prod μ) ^ 2) atTop (𝓝 0) := by
-      have hb : Tendsto (fun k ↦ 2 * (2 * ENNReal.ofReal C * eLpNorm (u k - f) 2 μ ^ 2)) atTop
-          (𝓝 (2 * (2 * ENNReal.ofReal C * 0 ^ 2))) := by
-        refine ENNReal.Tendsto.const_mul (ENNReal.Tendsto.const_mul
-          (ENNReal.Tendsto.pow (n := 2) hlim) (.inr ?_)) (.inr ENNReal.ofNat_ne_top)
-        exact ENNReal.mul_ne_top ENNReal.ofNat_ne_top ENNReal.ofReal_ne_top
-      simp only [ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow, mul_zero] at hb
-      refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds hb (fun _ ↦ zero_le)
-        fun k ↦ ?_
-      have hm := (hum k).sub hf
-      have hle := mul_le_mul_right (varianceForm_le hK hC hm) 2
-      rwa [hDV hm, ← mul_assoc, ENNReal.mul_inv_cancel two_ne_zero ENNReal.ofNat_ne_top,
-        one_mul] at hle
-    have hroot (a : ℝ≥0∞) : (a ^ 2) ^ (2⁻¹ : ℝ) = a := by
-      exact_mod_cast ENNReal.pow_rpow_inv_natCast two_ne_zero a
-    have h1 := hsq.ennrpow_const (2⁻¹ : ℝ)
-    rw [ENNReal.zero_rpow_of_pos (by norm_num)] at h1
-    simpa only [hroot] using h1
-  have hDlim : Tendsto (fun k ↦ eLpNorm (D (u k)) 2 (μ.prod μ)) atTop
-      (𝓝 (eLpNorm (D f) 2 (μ.prod μ))) := by
-    have hlow := ENNReal.Tendsto.sub (tendsto_const_nhds (x := eLpNorm (D f) 2 (μ.prod μ))) hDe
-      (.inl hDfin)
-    have hup := (tendsto_const_nhds (x := eLpNorm (D f) 2 (μ.prod μ))).add hDe
-    rw [tsub_zero] at hlow
-    rw [add_zero] at hup
-    refine tendsto_of_tendsto_of_tendsto_of_le_of_le hlow hup (fun k ↦ ?_) fun k ↦ ?_
-    · refine tsub_le_iff_right.2 ?_
-      have heq : D f = D (u k) - D (u k - f) := by
-        funext p
-        simp only [hD, Pi.sub_apply]
-        ring
-      rw [heq]
-      exact eLpNorm_sub_le one_le_two
-    · have heq : D (u k) = D f + D (u k - f) := by
-        funext p
-        simp only [hD, Pi.add_apply, Pi.sub_apply]
-        ring
-      rw [heq]
-      exact eLpNorm_add_le one_le_two
-  have hV : Tendsto (fun k ↦ eLpNorm (Z k) 2 P ^ 2) atTop (𝓝 (varianceForm μ K f)) := by
-    have ht := ENNReal.Tendsto.const_mul (a := 2⁻¹) (ENNReal.Tendsto.pow (n := 2) hDlim)
-      (.inr (ENNReal.inv_ne_top.2 two_ne_zero))
-    rw [← hDV hf] at ht
-    refine ht.congr fun k ↦ ?_
-    rw [← hDV (hum k), eLpNorm_sub_integral_sq h hK hC (hum k) (hu1 k) (hu2 k)]
+  have hV : Tendsto (fun k ↦ eLpNorm (Z k) 2 P ^ 2) atTop (𝓝 (varianceForm μ K f)) :=
+    (tendsto_varianceForm hK hC hum hf hf2 hlim).congr fun k ↦
+      (eLpNorm_sub_integral_sq h hK hC (hum k) (hu1 k) (hu2 k)).symm
   rw [hevar]
   exact tendsto_nhds_unique (ENNReal.Tendsto.pow (n := 2) hnorm) hV
 

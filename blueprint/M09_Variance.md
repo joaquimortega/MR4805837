@@ -10,3 +10,9 @@
 * `isCentredStat_pointStat`: constant sequence `u_k=f`.
 * `exists_isCentredStat`: `u_k=f·1_{K_k∩{|f|≤k}}`, `K_k` compact exhaustion; `Y_k=pointStat u_k-𝔼`. `u_j-u_k∈L¹∩L²`, linearity a.s. (integrability of `u_k` w.r.t. `N ω`, a.s.), and `‖Y_j-Y_k‖₂²=varianceForm(u_j-u_k)≤2C‖u_j-u_k‖₂²`: Cauchy in `L²(P)`, complete. `Y` a measurable representative.
 * `IsCentredStat.evariance_eq`: `𝔼Y=lim𝔼Y_k=0`, `evariance Y=‖Y‖₂²=lim‖Y_k‖₂²=lim varianceForm(u_k)`; and `|√V(u_k)-√V(f)|≤√V(u_k-f)≤√(2C)‖u_k-f‖₂→0` since `√(2·varianceForm)` is the `L²` norm of `(f(x)-f(y))K(x,y)` for `μ⊗μ`.
+
+## Implementation notes
+* The measure `M'` is `momentTwo`, and `M` is `(κ ×ₖ κ) ∘ₘ P` with `κ` the random point measure as an s-finite kernel (`pointKernel`).
+* Step 1 is `comp_prod_pointKernel`; the computation on a rectangle is `comp_prod_pointKernel_apply_prod`.
+* Steps 2 to 4 use signed integrals of `f(x)f(y)` for `M` (`integral_momentTwo_mul`, `memLp_pointStat_and_integral_sq`, `integral_pointStat_eq`); the bound with `|f|` of step 3 is not computed separately.
+* The continuity of the quadratic form in `IsCentredStat.evariance_eq` is `tendsto_varianceForm`.
