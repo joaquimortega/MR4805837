@@ -1,0 +1,16 @@
+.lake/
+*.olean
+/build
+# Source papers are kept locally only (copyright).
+/literature
+*.pdf
+# Corrected paper: only its clean PDF is committed; TeX, red-marked version and audits stay local.
+fixed/*
+!fixed/linear_statistics_fixed.pdf
+scratch/
+.claude/
+STATE.md
+comparator/tmp/
+__pycache__/
+# Local working notes (they quote the source)
+/notes/
