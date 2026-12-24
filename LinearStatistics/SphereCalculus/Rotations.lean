@@ -6,12 +6,15 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import LinearStatistics.SphereCalculus.Prelim
+import TauCeti.MeasureTheory.Function.Lp.LIntegralRpow
 
 /-!
 # Averages over rotations close to the identity
 
-The definition of the regularization on the sphere and the auxiliary facts about the law of the
-random rotation for `LinearStatistics.SphereCalculus`.
+The regularization of a function on the sphere, `f_n(x)`, the mean of `f(ν⁻¹ x)` over rotations `ν`
+near the identity, and the facts on the law of the random rotation that
+`LinearStatistics.SphereCalculus` needs: invariance, continuity in `L¹`, smoothness of the average,
+and conjugation of vector fields. It is used in the proof of Proposition 2.15 of the paper.
 -/
 
 @[expose] public noncomputable section
@@ -105,7 +108,8 @@ theorem sphereRegularize_eq (f : Sph d → ℝ) (n : ℕ) (x : Sph d) :
   rw [integral_rotLaw, sphereRegularize, ← integral_const_mul]
   simp only [rotWeight, mul_assoc]
 
-/-- A rotation is undone by its inverse. -/
+/-- A rotation is undone by its inverse. The general `inv_smul_smul` is slow to apply here, as the
+action of `Rot d` has to be found through its group structure. -/
 theorem inv_smul_smul_rot (ν : Rot d) (x : Sph d) : ν⁻¹ • ν • x = x := by
   rw [← mul_smul, inv_mul_cancel, one_smul]
 
@@ -281,7 +285,7 @@ theorem dist_inv_smul_le (ν : Rot d) (x : Sph d) :
   rw [dist_comm, Subtype.dist_eq, dist_eq_norm, hx]
   change ‖(ν : Amb d →L[ℝ] Amb d) y - y‖ ≤ _
   exact ((ν : Amb d →L[ℝ] Amb d) - 1).le_of_opNorm_le le_rfl (y : Amb d) |>.trans_eq
-    (by rw [norm_coe_sph, mul_one])
+    (by rw [norm_eq_of_mem_sphere, mul_one])
 
 /-- The random rotation is close to the identity. -/
 theorem ae_rotLaw_norm_sub_one_lt (d n : ℕ) :
@@ -335,25 +339,13 @@ theorem exists_forall_lintegral_inv_smul_sub_le {g : Sph d → ℝ}
         exact add_le_add (add_le_add h1 hmid) h2
     _ = ε := ENNReal.add_thirds ε
 
-/-- Jensen's inequality for a power of an integral against a probability measure. -/
-theorem rpow_lintegral_le {α : Type*} [MeasurableSpace α] {κ : Measure α}
-    [IsProbabilityMeasure κ] {a : α → ℝ≥0∞} (ha : AEMeasurable a κ) {p : ℝ} (hp : 1 ≤ p) :
-    (∫⁻ x, a x ∂κ) ^ p ≤ ∫⁻ x, a x ^ p ∂κ := by
-  rcases hp.eq_or_lt with rfl | hp'
-  · simp
-  have hpq := Real.HolderConjugate.conjExponent hp'
-  have h := ENNReal.lintegral_mul_le_Lp_mul_Lq κ hpq ha (g := fun _ ↦ 1) aemeasurable_const
-  simp only [Pi.mul_apply, mul_one, ENNReal.one_rpow, lintegral_one, measure_univ] at h
-  refine (ENNReal.rpow_le_rpow h (zero_le_one.trans hp)).trans_eq ?_
-  rw [← ENNReal.rpow_mul, one_div_mul_cancel (zero_lt_one.trans hp').ne', ENNReal.rpow_one]
-
-/-- Jensen's inequality for the norm of an integral. -/
+/-- Jensen's inequality for the norm of an integral against a probability measure. -/
 theorem eNorm_integral_rpow_le {α E : Type*} [MeasurableSpace α] {κ : Measure α}
-    [IsProbabilityMeasure κ] [NormedAddCommGroup E] [NormedSpace ℝ E] {u : α → E}
-    (hu : AEStronglyMeasurable u κ) {p : ℝ} (hp : 1 ≤ p) :
-    ‖∫ x, u x ∂κ‖ₑ ^ p ≤ ∫⁻ x, ‖u x‖ₑ ^ p ∂κ :=
+    [IsProbabilityMeasure κ] [NormedAddCommGroup E] [NormedSpace ℝ E] (u : α → E) {p : ℝ}
+    (hp : 1 ≤ p) : ‖∫ x, u x ∂κ‖ₑ ^ p ≤ ∫⁻ x, ‖u x‖ₑ ^ p ∂κ :=
   (ENNReal.rpow_le_rpow (eNorm_integral_le_lintegral_eNorm _) (zero_le_one.trans hp)).trans
-    (rpow_lintegral_le hu.eNorm hp)
+    ((TauCeti.rpow_lintegral_le_measure_univ_rpow_mul hp).trans_eq
+      (by rw [measure_univ, ENNReal.one_rpow, one_mul]))
 
 /-- The field `ν⁻¹ φ (ν z)`. -/
 def conjField (ν : Rot d) (φ : Amb d → Amb d) (z : Amb d) : Amb d :=

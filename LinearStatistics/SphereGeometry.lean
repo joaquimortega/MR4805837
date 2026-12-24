@@ -15,16 +15,18 @@ import AnalysisToolkit.Sphere.Euclidean.PlaneRotations
 # Integration on the sphere with random rotations
 
 If `g` is a random rotation, with the Haar measure of `O(d+1)`, the pair of points
-`(g e₀, g (cos r e₀ + sin r e₁))` is uniform among the pairs at distance `r`. The invariance of the
-Haar measure under right multiplication replaces the Jacobians of the changes of variables in the
-proof of Proposition 2.15.
+`(g e₀, g (cos r e₀ + sin r e₁))` is uniform among the pairs at distance `r`. The file proves this
+(`lintegral_lintegral_sphere`), and the formula for the mean of `|⟨V(g e₀), g e₁⟩|^p` for a tangent
+field `V` (`lintegral_haarRot_inner`). The invariance of the Haar measure under right
+multiplication replaces the Jacobians of the changes of variables in the proof of Proposition 2.15
+of the paper (item 2.4 of `NOTEBOOK.md`).
 
 ## Implementation notes
 
 * `lintegral_haarRot_flow` needs no measurability of `F`, because translation by `k_t` preserves
   every lower integral.
-* SIMPLIFICATION: in the proof of `lintegral_lintegral_sphere` and `lintegral_haarRot_inner` the
-  reflection in `(u - v)ᗮ` needs no case distinction for `u = v`, where it is the identity.
+* In the proofs of `lintegral_lintegral_sphere` and `lintegral_haarRot_inner` the reflection in
+  `(u - v)ᗮ` needs no case distinction for `u = v`, where it is the identity.
 * The rotation `k_t` is `AnalysisToolkit.planeRotation`; its action on `γ(r)` follows from
   `planeRotationFun_add`, since `γ(r)` is the rotation of `e₀` by the angle `r`.
 -/
@@ -90,15 +92,22 @@ private theorem orthonormal_pair (hd : 1 ≤ d) :
   · fin_cases i <;> fin_cases j <;>
       simp [EuclideanSpace.inner_single_left, h, h.symm] at hij ⊢
 
-private theorem coe_circlePoint (hd : 1 ≤ d) (r : ℝ) :
+/-- The formula for `γ(r)`, for `d ≥ 1`. -/
+theorem coe_circlePoint (hd : 1 ≤ d) (r : ℝ) :
     (circlePoint d r : Amb d) =
       Real.cos r • EuclideanSpace.single 0 1 + Real.sin r • EuclideanSpace.single 1 1 := by
   rw [circlePoint, dite_eq_right (zero_ne_one_fin hd)]
 
-private theorem continuous_circlePoint (hd : 1 ≤ d) : Continuous (circlePoint d) := by
+/-- The geodesic `γ` is continuous. -/
+theorem continuous_circlePoint (hd : 1 ≤ d) : Continuous (circlePoint d) := by
   refine continuous_induced_rng.2 ?_
   simp only [Function.comp_def, coe_circlePoint hd]
   fun_prop
+
+/-- The geodesic distance is continuous on pairs of points. -/
+theorem continuous_geoDist_prod : Continuous fun q : Sph d × Sph d ↦ geoDist q.1 q.2 :=
+  Real.continuous_arccos.comp ((continuous_subtypeVal.comp continuous_fst).inner
+    (continuous_subtypeVal.comp continuous_snd))
 
 private theorem inner_circlePoint (hd : 1 ≤ d) (s r : ℝ) :
     ⟪(circlePoint d s : Amb d), (circlePoint d r : Amb d)⟫_ℝ = Real.cos (s - r) := by
@@ -363,7 +372,7 @@ theorem le_liminf_lintegral_haarRot_inner (hd : 1 ≤ d) {p : ℝ} (hp : 0 < p) 
 theorem map_geoDist_absolutelyContinuous {d : ℕ} (hd : 1 ≤ d) :
     ((normSphereMeasure d).prod (normSphereMeasure d)).map (fun p ↦ geoDist p.1 p.2) ≪ volume := by
   have hm : Measurable fun q : Sph d × Sph d ↦ geoDist q.1 q.2 :=
-    (Real.continuous_arccos.comp (by fun_prop)).measurable
+    continuous_geoDist_prod.measurable
   refine Measure.AbsolutelyContinuous.mk fun T hT hT0 ↦ ?_
   have hF : Measurable (T.indicator (1 : ℝ → ℝ≥0∞)) := measurable_one.indicator hT
   have hind : ∫⁻ q : Sph d × Sph d, T.indicator 1 (geoDist q.1 q.2)

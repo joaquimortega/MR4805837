@@ -7,6 +7,7 @@ module
 
 public import LinearStatistics.SphereBoundary.Stereo
 public import TauCeti.Analysis.BoundedVariation.Weighted.ReducedBoundary
+import HarmonicEnsemble.Zonal
 
 /-!
 # Pull back of tangent vector fields by the inverse stereographic projection
@@ -190,47 +191,70 @@ private theorem norm_pullField {Φ : Amb d → Amb d} (ht : IsTangent Φ)
   rw [pullField, norm_smul, Real.norm_of_nonneg (pow_nonneg (confFactor_pos z).le _),
     norm_tail_sub_eq z (ht _)]
 
-/-- The divergence of a product. -/
-private theorem divergence_fun_smul {f : EuclideanSpace ℝ (Fin d) → ℝ}
-    {Y : EuclideanSpace ℝ (Fin d) → EuclideanSpace ℝ (Fin d)} {z : EuclideanSpace ℝ (Fin d)}
-    (hf : DifferentiableAt ℝ f z) (hY : DifferentiableAt ℝ Y z) :
-    divergence (fun w ↦ f w • Y w) z = f z * divergence Y z + fderiv ℝ f z (Y z) := by
-  unfold divergence
-  rw [fderiv_fun_smul hf hY, ContinuousLinearMap.toLinearMap_add,
-    ContinuousLinearMap.toLinearMap_smul, map_add, map_smul, smul_eq_mul]
-  exact congrArg _ (LinearMap.trace_smulRight _ _)
-
-private theorem continuous_divergence {Y : EuclideanSpace ℝ (Fin d) → EuclideanSpace ℝ (Fin d)}
-    (hY : ContDiff ℝ 1 Y) : Continuous (divergence Y) :=
-  (LinearMap.continuous_of_finiteDimensional
-    ((LinearMap.trace ℝ (EuclideanSpace ℝ (Fin d))).comp
-      (ContinuousLinearMap.coeLM ℝ))).comp (hY.continuous_fderiv one_ne_zero)
-
 /-- The change of variables for real integrals. -/
 theorem integral_normSphereMeasure (hd : 1 ≤ d) (F : Sph d → ℝ) :
     ∫ x, F x ∂normSphereMeasure d = (sphereArea d)⁻¹ *
       ∫ z : EuclideanSpace ℝ (Fin d), confFactor z ^ d * F (invStereo d z) := by
-  have hpos : 0 ≤ sphereArea d := by
-    unfold sphereArea
-    have := Real.Gamma_pos_of_pos (show (0 : ℝ) < ((d : ℝ) + 1) / 2 by positivity)
-    positivity
   rw [normSphereMeasure_eq_map hd, integral_smul_measure,
     measurableEmbedding_invStereo.integral_map,
     integral_withDensity_eq_integral_toReal_smul
       (by exact (continuous_confFactor.pow d).measurable.ennreal_ofReal)
       (Eventually.of_forall fun _ ↦ ENNReal.ofReal_lt_top),
-    ENNReal.toReal_ofReal (inv_nonneg.2 hpos), smul_eq_mul]
+    ENNReal.toReal_ofReal
+      (show (0 : ℝ) ≤ (sphereArea d)⁻¹ from
+        inv_nonneg.2 (HarmonicEnsemble.sphereArea_pos d).le), smul_eq_mul]
   refine congrArg _ (integral_congr_ae (Eventually.of_forall fun z ↦ ?_))
   simp only [smul_eq_mul, ENNReal.toReal_ofReal (pow_nonneg (confFactor_pos z).le d)]
 
+/-- If `ψ = F ∘ φ` with `F` of class `C¹`, the derivative of `ψ` along the pull back of `Φ` is the
+derivative of `F` along `Φ`, up to the factor `λ^d`. -/
+private theorem confFactor_pow_mul_inner_sphereGrad (hd : 1 ≤ d) {Φ : Amb d → Amb d}
+    (ht : IsTangent Φ) {F : Sph d → ℝ} (hF : IsSphereC1 F) {ψ : EuclideanSpace ℝ (Fin d) → ℝ}
+    (hFψ : ∀ w, homExt F (invStereo d w) = ψ w) (w : EuclideanSpace ℝ (Fin d)) :
+    confFactor w ^ d * ⟪sphereGrad F (invStereo d w), Φ (invStereo d w)⟫_ℝ =
+      fderiv ℝ ψ w (pullField Φ w) := by
+  have hne : (invStereo d w : Amb d) ≠ 0 := ne_zero_of_mem_unit_sphere (invStereo d w)
+  have hcomp : (homExt F ∘ fun w ↦ (invStereo d w : Amb d)) = ψ := funext hFψ
+  have hchain := fderiv_comp w (hF.differentiableAt hne)
+    ((contDiff_coe_invStereo (n := 1)).differentiable one_ne_zero w)
+  rw [hcomp] at hchain
+  have hl0 := (confFactor_pos w).ne'
+  have hp : pullField Φ w = confFactor w ^ d •
+      ((confFactor w)⁻¹ • (tailCLM d (Φ (invStereo d w)) - Φ (invStereo d w) 0 • w)) := by
+    rw [pullField, smul_smul, ← pow_sub_one_mul (by omega : d ≠ 0) (confFactor w),
+      mul_inv_cancel_right₀ hl0]
+  rw [sphereGrad, inner_gradient_left, hp, map_smul, smul_eq_mul, hchain,
+    ContinuousLinearMap.comp_apply, fderiv_coe_invStereo_apply w (ht _)]
+
+/-- Integration by parts for a compactly supported function and a `C¹` field. -/
+private theorem integral_mul_divergence_eq_neg
+    {Y : EuclideanSpace ℝ (Fin d) → EuclideanSpace ℝ (Fin d)}
+    {ψ : EuclideanSpace ℝ (Fin d) → ℝ} (hψ : ContDiff ℝ 1 ψ) (hψc : HasCompactSupport ψ)
+    (hY : ContDiff ℝ 1 Y) :
+    ∫ w, ψ w * divergence Y w = -∫ w, fderiv ℝ ψ w (Y w) := by
+  have h0 : ∫ w, (ψ w * divergence Y w + fderiv ℝ ψ w (Y w)) = 0 := by
+    rw [← integral_divergence_eq_zero (hψ.smul hY) hψc.smul_right]
+    exact integral_congr_ae (Eventually.of_forall fun w ↦
+      (divergence_fun_smul (hψ.differentiable one_ne_zero w)
+        (hY.differentiable one_ne_zero w)).symm)
+  have hi1 : Integrable fun w ↦ ψ w * divergence Y w :=
+    (hψ.continuous.mul (continuous_divergence_of_contDiff hY)).integrable_of_hasCompactSupport
+      hψc.mul_right
+  have hi2 : Integrable fun w ↦ fderiv ℝ ψ w (Y w) := by
+    refine ((hψ.continuous_fderiv one_ne_zero).clm_apply
+      hY.continuous).integrable_of_hasCompactSupport ?_
+    refine (hψc.fderiv (𝕜 := ℝ)).mono' fun w hw ↦ subset_tsupport _ fun h ↦ hw ?_
+    simp [h]
+  rw [integral_add hi1 hi2] at h0
+  linarith
+
 /-- `div Y = λ^d (div_{𝕊^d} Φ) ∘ φ` for the pull back `Y` of the tangent field `Φ`. -/
-theorem divergence_pullField (hd : 2 ≤ d) {Φ : Amb d → Amb d} (hΦ : ContDiff ℝ ∞ Φ)
+theorem divergence_pullField (hd : 1 ≤ d) {Φ : Amb d → Amb d} (hΦ : ContDiff ℝ ∞ Φ)
     (ht : IsTangent Φ) (z : EuclideanSpace ℝ (Fin d)) :
     divergence (pullField Φ) z = confFactor z ^ d * sphereDiv Φ (invStereo d z) := by
-  have hd1 : 1 ≤ d := by omega
   have h1 : (1 : WithTop ℕ∞) ≤ ((⊤ : ℕ∞) : WithTop ℕ∞) := by exact_mod_cast le_top
   have hY : ContDiff ℝ 1 (pullField Φ) := contDiff_pullField (hΦ.of_le h1)
-  have hc1 : Continuous (divergence (pullField Φ)) := continuous_divergence hY
+  have hc1 : Continuous (divergence (pullField Φ)) := continuous_divergence_of_contDiff hY
   have hc2 : Continuous fun z : EuclideanSpace ℝ (Fin d) ↦
       confFactor z ^ d * sphereDiv Φ (invStereo d z) :=
     (continuous_confFactor.pow d).mul
@@ -240,6 +264,7 @@ theorem divergence_pullField (hd : 2 ≤ d) {Φ : Amb d → Amb d} (hΦ : ContDi
       fun ψ hψ hψc ↦ ?_)) z
   simp only [smul_eq_mul]
   have hψ1 : ContDiff ℝ 1 ψ := hψ.of_le h1
+  -- test the identity against `ψ`, seen on the sphere as `F`
   set F : Sph d → ℝ := fun x ↦ northExt ψ (x : Amb d) with hF
   have hext : ∀ v : Amb d, v ≠ 0 → homExt F v = northExt ψ v := by
     intro v hv
@@ -248,68 +273,16 @@ theorem divergence_pullField (hd : 2 ≤ d) {Φ : Amb d → Amb d} (hΦ : ContDi
       inv_mul_cancel₀ (norm_ne_zero_iff.2 hv), inv_one, one_smul]
   have hFC : IsSphereC1 F :=
     (contDiffOn_northExt hψ1 hψc).congr fun v hv ↦ hext v hv
-  -- the gradient of `F` along `Φ`
-  have hgrad (w : EuclideanSpace ℝ (Fin d)) :
-      confFactor w ^ d * ⟪sphereGrad F (invStereo d w), Φ (invStereo d w)⟫_ℝ =
-        fderiv ℝ ψ w (pullField Φ w) := by
-    have hne : (invStereo d w : Amb d) ≠ 0 :=
-      ne_zero_of_mem_unit_sphere (invStereo d w)
-    have hdF : DifferentiableAt ℝ (homExt F) (invStereo d w) :=
-      (hFC.contDiffAt (isOpen_compl_singleton.mem_nhds hne)).differentiableAt one_ne_zero
-    have hcomp : (homExt F ∘ fun w ↦ (invStereo d w : Amb d)) = ψ := by
-      funext y
-      rw [Function.comp_apply, hext _ (ne_zero_of_mem_unit_sphere _), northExt_invStereo]
-    have hchain := fderiv_comp w hdF
-      ((contDiff_coe_invStereo (n := 1)).differentiable one_ne_zero w)
-    rw [hcomp] at hchain
-    have hgr : ⟪sphereGrad F (invStereo d w), Φ (invStereo d w)⟫_ℝ =
-        fderiv ℝ (homExt F) (invStereo d w) (Φ (invStereo d w)) := by
-      rw [sphereGrad, gradient, InnerProductSpace.toDual_symm_apply]
-    have hl0 := (confFactor_pos w).ne'
-    have hp : pullField Φ w = confFactor w ^ d •
-        ((confFactor w)⁻¹ • (tailCLM d (Φ (invStereo d w)) - Φ (invStereo d w) 0 • w)) := by
-      rw [pullField, smul_smul, ← pow_sub_one_mul (by omega : d ≠ 0) (confFactor w),
-        mul_inv_cancel_right₀ hl0]
-    rw [hgr, hp, map_smul, smul_eq_mul, hchain, ContinuousLinearMap.comp_apply,
-      fderiv_coe_invStereo_apply w (ht _)]
-  -- the left side
-  have hL : ∫ w, ψ w * divergence (pullField Φ) w = -∫ w, fderiv ℝ ψ w (pullField Φ w) := by
-    have h0 := TauCeti.integral_trace_fderiv_sub_fderiv_mul_exp_neg_eq_zero
-      (W := fun _ : EuclideanSpace ℝ (Fin d) ↦ (0 : ℝ)) contDiff_const (hψ1.smul hY)
-      hψc.smul_right
-    have h0' : ∫ w, (ψ w * divergence (pullField Φ) w + fderiv ℝ ψ w (pullField Φ w)) = 0 := by
-      rw [← h0]
-      refine integral_congr_ae (Eventually.of_forall fun w ↦ ?_)
-      have := divergence_fun_smul (hψ1.differentiable one_ne_zero w)
-        (hY.differentiable one_ne_zero w)
-      simp only [fderiv_fun_const, Pi.zero_apply, _root_.zero_apply, sub_zero, neg_zero,
-        Real.exp_zero, mul_one]
-      exact this.symm
-    have hi1 : Integrable fun w ↦ ψ w * divergence (pullField Φ) w :=
-      (hψ1.continuous.mul hc1).integrable_of_hasCompactSupport hψc.mul_right
-    have hi2 : Integrable fun w ↦ fderiv ℝ ψ w (pullField Φ w) := by
-      refine ((hψ1.continuous_fderiv one_ne_zero).clm_apply
-        hY.continuous).integrable_of_hasCompactSupport ?_
-      refine (hψc.fderiv (𝕜 := ℝ)).mono' fun w hw ↦ subset_tsupport _ fun h ↦ hw ?_
-      simp [h]
-    rw [integral_add hi1 hi2] at h0'
-    linarith
-  -- the right side
-  have hω : sphereArea d ≠ 0 := by
-    unfold sphereArea
-    have := Real.Gamma_pos_of_pos (show (0 : ℝ) < ((d : ℝ) + 1) / 2 by positivity)
-    positivity
-  have hR : ∫ w, ψ w * (confFactor w ^ d * sphereDiv Φ (invStereo d w)) =
-      -∫ w, fderiv ℝ ψ w (pullField Φ w) := by
-    have h0 := (hFC.isSphereWeakGradient hd1).integral_mul_sphereDiv Φ hΦ ht
-    rw [integral_normSphereMeasure hd1, integral_normSphereMeasure hd1, ← mul_neg] at h0
-    have h2 := mul_left_cancel₀ (inv_ne_zero hω) h0
-    simp only [hgrad] at h2
-    rw [← h2]
-    refine integral_congr_ae (Eventually.of_forall fun w ↦ ?_)
-    simp only [hF, northExt_invStereo]
-    ring
-  rw [hL, hR]
+  have hgrad := confFactor_pow_mul_inner_sphereGrad hd ht hFC (ψ := ψ) fun w ↦ by
+    rw [hext _ (ne_zero_of_mem_unit_sphere _), northExt_invStereo]
+  have h0 := (hFC.isSphereWeakGradient hd).integral_mul_sphereDiv Φ hΦ ht
+  rw [integral_normSphereMeasure hd, integral_normSphereMeasure hd, ← mul_neg] at h0
+  have h2 := mul_left_cancel₀ (inv_ne_zero (HarmonicEnsemble.sphereArea_pos d).ne') h0
+  simp only [hgrad] at h2
+  rw [integral_mul_divergence_eq_neg hψ1 hψc hY, ← h2]
+  refine integral_congr_ae (Eventually.of_forall fun w ↦ ?_)
+  simp only [hF, northExt_invStereo]
+  ring
 
 private theorem integrable_rpow_neg {r : ℝ} (hr : (d : ℝ) < r) :
     Integrable fun z : EuclideanSpace ℝ (Fin d) ↦ (1 + ‖z‖ ^ 2) ^ (-r / 2) :=
@@ -329,6 +302,111 @@ private theorem integrable_confFactor_pow (hd : 1 ≤ d) :
   congr 2
   ring
 
+/-- The error term of the cut-off at scale `R ≥ 1` is bounded by an integrable function. -/
+private theorem norm_fderiv_comp_smul_pullField_le (hd : 1 ≤ d) {Φ : Amb d → Amb d}
+    (ht : IsTangent Φ) (h1 : ∀ x : Sph d, ‖Φ x‖ ≤ 1)
+    (χ : ContDiffBump (0 : EuclideanSpace ℝ (Fin d))) (hχ : χ.rOut = 2) {C : ℝ}
+    (hC : ∀ z, ‖fderiv ℝ χ z‖ ≤ C) {R : ℝ} (hR : 1 ≤ R) (z : EuclideanSpace ℝ (Fin d)) :
+    ‖fderiv ℝ (fun w ↦ χ (R⁻¹ • w)) z (pullField Φ z)‖ ≤
+      C * √5 * 2 ^ (d - 1) * (1 + ‖z‖ ^ 2) ^ (-(2 * (d : ℝ) - 1) / 2) := by
+  have hC0 : 0 ≤ C := (norm_nonneg _).trans (hC 0)
+  have hR0 : 0 < R := zero_lt_one.trans_le hR
+  have hfd : fderiv ℝ (fun w ↦ χ (R⁻¹ • w)) z = R⁻¹ • fderiv ℝ χ (R⁻¹ • z) :=
+    fderiv_comp_smul (f := (χ : EuclideanSpace ℝ (Fin d) → ℝ)) R⁻¹
+  rw [hfd]
+  by_cases hz : fderiv ℝ χ (R⁻¹ • z) = 0
+  · rw [hz, smul_zero, _root_.zero_apply, norm_zero]
+    positivity
+  have hzR : ‖z‖ ≤ 2 * R := by
+    have h := support_fderiv_subset ℝ (f := (χ : EuclideanSpace ℝ (Fin d) → ℝ)) hz
+    rw [χ.tsupport_eq, mem_closedBall_zero_iff, norm_smul, norm_inv,
+      Real.norm_of_nonneg hR0.le, inv_mul_le_iff₀ hR0, hχ] at h
+    linarith
+  set s := 1 + ‖z‖ ^ 2
+  have hs0 : 0 < s := by positivity
+  have hinv : R⁻¹ ≤ √5 * s ^ (-(1 / 2) : ℝ) := by
+    have h5 : √s ≤ √5 * R := by
+      rw [Real.sqrt_le_left (by positivity), mul_pow, Real.sq_sqrt (by norm_num)]
+      nlinarith [norm_nonneg z]
+    rw [Real.rpow_neg hs0.le, ← Real.sqrt_eq_rpow, ← div_eq_mul_inv, inv_eq_one_div,
+      div_le_div_iff₀ hR0 (Real.sqrt_pos.2 hs0), one_mul]
+    exact h5
+  have hYn : ‖pullField Φ z‖ ≤ 2 ^ (d - 1) * s ^ (-((d - 1 : ℕ) : ℝ)) := by
+    rw [norm_pullField ht, ← confFactor_pow_eq]
+    exact mul_le_of_le_one_right (pow_nonneg (confFactor_pos z).le _) (h1 _)
+  calc ‖(R⁻¹ • fderiv ℝ χ (R⁻¹ • z)) (pullField Φ z)‖
+      ≤ R⁻¹ * C * ‖pullField Φ z‖ := by
+        refine ContinuousLinearMap.le_of_opNorm_le _ ?_ _
+        rw [norm_smul, norm_inv, Real.norm_of_nonneg hR0.le]
+        exact mul_le_mul_of_nonneg_left (hC _) (inv_nonneg.2 hR0.le)
+    _ ≤ (√5 * s ^ (-(1 / 2) : ℝ)) * C * (2 ^ (d - 1) * s ^ (-((d - 1 : ℕ) : ℝ))) := by
+        gcongr
+    _ = C * √5 * 2 ^ (d - 1) * s ^ (-(2 * (d : ℝ) - 1) / 2) := by
+        rw [show -(2 * (d : ℝ) - 1) / 2 = -(1 / 2) + -((d - 1 : ℕ) : ℝ) by
+          rw [Nat.cast_sub hd]; push_cast; ring, Real.rpow_add hs0]
+        ring
+
+/-- The cut-offs of the pull back give the integral of `u div Y` in the limit, `d ≥ 2`. -/
+private theorem tendsto_integral_divergence_cutoff (hd : 2 ≤ d) {Φ : Amb d → Amb d}
+    (hΦ : ContDiff ℝ ∞ Φ) (ht : IsTangent Φ) (h1 : ∀ x : Sph d, ‖Φ x‖ ≤ 1)
+    (χ : ContDiffBump (0 : EuclideanSpace ℝ (Fin d))) (hχ : χ.rOut = 2)
+    {u : EuclideanSpace ℝ (Fin d) → ℝ} (hum : AEStronglyMeasurable u) (hu1 : ∀ z, ‖u z‖ ≤ 1) :
+    Tendsto (fun n : ℕ ↦
+        ∫ z, divergence (fun w ↦ χ (((n : ℝ) + 1)⁻¹ • w) • pullField Φ w) z * u z)
+      atTop (𝓝 (∫ z, divergence (pullField Φ) z * u z)) := by
+  have hd1 : 1 ≤ d := by omega
+  have hle : (1 : WithTop ℕ∞) ≤ ((⊤ : ℕ∞) : WithTop ℕ∞) := by exact_mod_cast le_top
+  have hY : ContDiff ℝ 1 (pullField Φ) := contDiff_pullField (hΦ.of_le hle)
+  have hχ1 : ContDiff ℝ 1 χ := χ.contDiff
+  set R : ℕ → ℝ := fun n ↦ (n : ℝ) + 1 with hR
+  have hR0 (n : ℕ) : 0 < R n := Nat.cast_add_one_pos n
+  have hR1 (n : ℕ) : 1 ≤ R n := by simp [hR]
+  set χn : ℕ → EuclideanSpace ℝ (Fin d) → ℝ := fun n z ↦ χ ((R n)⁻¹ • z)
+  have hχn1 (n : ℕ) : ContDiff ℝ 1 (χn n) := hχ1.comp (contDiff_const_smul _)
+  change Tendsto (fun n ↦ ∫ z, divergence (fun w ↦ χn n w • pullField Φ w) z * u z) _ _
+  obtain ⟨C, hC⟩ := (hχ1.continuous_fderiv one_ne_zero).bounded_above_of_compact_support
+    (χ.hasCompactSupport.fderiv (𝕜 := ℝ))
+  obtain ⟨M, hM⟩ := isCompact_univ.exists_bound_of_continuousOn
+    (continuous_sphereDiv (hΦ.of_le hle)).continuousOn
+  have hdiv (n : ℕ) (z : EuclideanSpace ℝ (Fin d)) :
+      divergence (fun w ↦ χn n w • pullField Φ w) z =
+        χn n z * divergence (pullField Φ) z + fderiv ℝ (χn n) z (pullField Φ z) :=
+    divergence_fun_smul ((hχn1 n).differentiable one_ne_zero z)
+      (hY.differentiable one_ne_zero z)
+  refine tendsto_integral_of_dominated_convergence
+    (fun z ↦ M * confFactor z ^ d +
+      C * √5 * 2 ^ (d - 1) * (1 + ‖z‖ ^ 2) ^ (-(2 * (d : ℝ) - 1) / 2))
+    (fun n ↦ ?_) ?_ (fun n ↦ Eventually.of_forall fun z ↦ ?_) (Eventually.of_forall fun z ↦ ?_)
+  · exact (continuous_divergence_of_contDiff ((hχn1 n).smul hY)).aestronglyMeasurable.mul hum
+  · refine ((integrable_confFactor_pow hd1).const_mul M).add
+      ((integrable_rpow_neg ?_).const_mul _)
+    have : (2 : ℝ) ≤ d := by exact_mod_cast hd
+    linarith
+  · rw [norm_mul]
+    refine (mul_le_of_le_one_right (norm_nonneg _) (hu1 z)).trans ?_
+    rw [hdiv]
+    refine (norm_add_le _ _).trans (add_le_add ?_
+      (norm_fderiv_comp_smul_pullField_le hd1 ht h1 χ hχ hC (hR1 n) z))
+    rw [norm_mul, divergence_pullField hd1 hΦ ht, norm_mul,
+      Real.norm_of_nonneg (pow_nonneg (confFactor_pos z).le d),
+      Real.norm_of_nonneg (show 0 ≤ χn n z from χ.nonneg), mul_comm M]
+    refine (mul_le_of_le_one_left (mul_nonneg (pow_nonneg (confFactor_pos z).le d)
+      (norm_nonneg _)) χ.le_one).trans ?_
+    exact mul_le_mul_of_nonneg_left (hM _ (mem_univ _)) (pow_nonneg (confFactor_pos z).le d)
+  · refine tendsto_const_nhds.congr' ?_
+    have hbig : ∀ᶠ n : ℕ in atTop, ‖z‖ / χ.rIn < R n :=
+      (tendsto_atTop_add_const_right atTop 1 tendsto_natCast_atTop_atTop).eventually_gt_atTop _
+    filter_upwards [hbig] with n hn
+    have hone : χn n =ᶠ[𝓝 z] fun _ ↦ 1 := by
+      have hz : ‖z‖ < R n * χ.rIn := (div_lt_iff₀ χ.rIn_pos).1 hn
+      filter_upwards [continuous_norm.continuousAt.eventually_lt_const hz] with w hw
+      refine χ.one_of_mem_closedBall ?_
+      rw [mem_closedBall_zero_iff, norm_smul, norm_inv, Real.norm_of_nonneg (hR0 n).le,
+        inv_mul_le_iff₀ (hR0 n)]
+      exact hw.le
+    rw [hdiv, hone.fderiv_eq, hone.eq_of_nhds, fderiv_fun_const, Pi.zero_apply,
+      _root_.zero_apply, add_zero, one_mul]
+
 /-- The pull back of a tangent field of norm at most `1` can be cut off. -/
 theorem ofReal_integral_divergence_pullField_le (hd : 2 ≤ d) {Φ : Amb d → Amb d}
     (hΦ : ContDiff ℝ ∞ Φ) (ht : IsTangent Φ) (h1 : ∀ x : Sph d, ‖Φ x‖ ≤ 1)
@@ -339,113 +417,58 @@ theorem ofReal_integral_divergence_pullField_le (hd : 2 ≤ d) {Φ : Amb d → A
     (hum : AEStronglyMeasurable u) (hu1 : ∀ z, ‖u z‖ ≤ 1) :
     ENNReal.ofReal (∫ z, divergence (pullField Φ) z * u z) ≤
       TauCeti.weightedVariation W ⊤ u := by
-  have hd1 : 1 ≤ d := by omega
   have hle : (1 : WithTop ℕ∞) ≤ ((⊤ : ℕ∞) : WithTop ℕ∞) := by exact_mod_cast le_top
   have hY : ContDiff ℝ 1 (pullField Φ) := contDiff_pullField (hΦ.of_le hle)
   set χ : ContDiffBump (0 : EuclideanSpace ℝ (Fin d)) := ⟨1, 2, one_pos, one_lt_two⟩
-  have hχ1 : ContDiff ℝ 1 χ := χ.contDiff
-  set R : ℕ → ℝ := fun n ↦ (n : ℝ) + 1 with hR
-  have hR0 (n : ℕ) : 0 < R n := Nat.cast_add_one_pos n
-  set χn : ℕ → EuclideanSpace ℝ (Fin d) → ℝ := fun n z ↦ χ ((R n)⁻¹ • z)
-  have hχn1 (n : ℕ) : ContDiff ℝ 1 (χn n) := hχ1.comp (contDiff_const_smul _)
-  have hχnc (n : ℕ) : HasCompactSupport (χn n) :=
-    χ.hasCompactSupport.comp_smul (inv_ne_zero (hR0 n).ne')
-  have hle_n (n : ℕ) : ENNReal.ofReal (∫ z, divergence (fun w ↦ χn n w • pullField Φ w) z * u z) ≤
-      TauCeti.weightedVariation W ⊤ u := by
-    refine TauCeti.ofReal_integral_trace_fderiv_mul_le_weightedVariation hW hu
-      ((hχn1 n).smul hY) (hχnc n).smul_right (subset_univ _) fun z ↦ ?_
-    rw [norm_smul, hexp, Real.norm_of_nonneg χ.nonneg, norm_pullField ht]
-    calc χn n z * (confFactor z ^ (d - 1) * ‖Φ (invStereo d z)‖)
-        ≤ 1 * (confFactor z ^ (d - 1) * 1) := by
-          have := (confFactor_pos z).le
-          gcongr
-          · exact χ.le_one
-          · exact h1 _
-      _ = confFactor z ^ (d - 1) := by ring
-  refine le_of_tendsto' (x := atTop) (ENNReal.tendsto_ofReal ?_) hle_n
-  -- dominated convergence
-  obtain ⟨C, hC⟩ := (hχ1.continuous_fderiv one_ne_zero).bounded_above_of_compact_support
-    (χ.hasCompactSupport.fderiv (𝕜 := ℝ))
-  have hC0 : 0 ≤ C := (norm_nonneg _).trans (hC 0)
-  obtain ⟨M, hM⟩ := isCompact_univ.exists_bound_of_continuousOn
-    (continuous_sphereDiv (hΦ.of_le hle)).continuousOn
-  have hdiv (n : ℕ) (z : EuclideanSpace ℝ (Fin d)) :
-      divergence (fun w ↦ χn n w • pullField Φ w) z =
-        χn n z * divergence (pullField Φ) z + fderiv ℝ (χn n) z (pullField Φ z) :=
-    divergence_fun_smul ((hχn1 n).differentiable one_ne_zero z)
-      (hY.differentiable one_ne_zero z)
-  have hbound (n : ℕ) (z : EuclideanSpace ℝ (Fin d)) :
-      ‖fderiv ℝ (χn n) z (pullField Φ z)‖ ≤
-        C * √5 * 2 ^ (d - 1) * (1 + ‖z‖ ^ 2) ^ (-(2 * (d : ℝ) - 1) / 2) := by
-    have hfd : fderiv ℝ (χn n) z = (R n)⁻¹ • fderiv ℝ χ ((R n)⁻¹ • z) :=
-      fderiv_comp_smul (f := (χ : EuclideanSpace ℝ (Fin d) → ℝ)) (R n)⁻¹
-    rw [hfd]
-    by_cases hz : fderiv ℝ χ ((R n)⁻¹ • z) = 0
-    · rw [hz, smul_zero, _root_.zero_apply, norm_zero]
-      positivity
-    have hzR : ‖z‖ ≤ 2 * R n := by
-      have h := support_fderiv_subset ℝ (f := (χ : EuclideanSpace ℝ (Fin d) → ℝ)) hz
-      rw [χ.tsupport_eq, mem_closedBall_zero_iff, norm_smul, norm_inv,
-        Real.norm_of_nonneg (hR0 n).le, inv_mul_le_iff₀ (hR0 n)] at h
-      change ‖z‖ ≤ R n * 2 at h
-      linarith
-    set s := 1 + ‖z‖ ^ 2
-    have hs0 : 0 < s := by positivity
-    have hinv : (R n)⁻¹ ≤ √5 * s ^ (-(1 / 2) : ℝ) := by
-      have h1R : 1 ≤ R n := by simp [hR]
-      have h5 : √s ≤ √5 * R n := by
-        rw [Real.sqrt_le_left (by positivity), mul_pow, Real.sq_sqrt (by norm_num)]
-        nlinarith [norm_nonneg z]
-      rw [Real.rpow_neg hs0.le, ← Real.sqrt_eq_rpow, ← div_eq_mul_inv, inv_eq_one_div,
-        div_le_div_iff₀ (hR0 n) (Real.sqrt_pos.2 hs0), one_mul]
-      exact h5
-    have hYn : ‖pullField Φ z‖ ≤ 2 ^ (d - 1) * s ^ (-((d - 1 : ℕ) : ℝ)) := by
-      rw [norm_pullField ht, ← confFactor_pow_eq]
-      exact mul_le_of_le_one_right (pow_nonneg (confFactor_pos z).le _) (h1 _)
-    calc ‖((R n)⁻¹ • fderiv ℝ χ ((R n)⁻¹ • z)) (pullField Φ z)‖
-        ≤ (R n)⁻¹ * C * ‖pullField Φ z‖ := by
-          refine ContinuousLinearMap.le_of_opNorm_le _ ?_ _
-          rw [norm_smul, norm_inv, Real.norm_of_nonneg (hR0 n).le]
-          exact mul_le_mul_of_nonneg_left (hC _) (inv_nonneg.2 (hR0 n).le)
-      _ ≤ (√5 * s ^ (-(1 / 2) : ℝ)) * C * (2 ^ (d - 1) * s ^ (-((d - 1 : ℕ) : ℝ))) := by
-          gcongr
-      _ = C * √5 * 2 ^ (d - 1) * s ^ (-(2 * (d : ℝ) - 1) / 2) := by
-          rw [show -(2 * (d : ℝ) - 1) / 2 = -(1 / 2) + -((d - 1 : ℕ) : ℝ) by
-            rw [Nat.cast_sub hd1]; push_cast; ring, Real.rpow_add hs0]
-          ring
-  refine tendsto_integral_of_dominated_convergence
-    (fun z ↦ M * confFactor z ^ d +
-      C * √5 * 2 ^ (d - 1) * (1 + ‖z‖ ^ 2) ^ (-(2 * (d : ℝ) - 1) / 2))
-    (fun n ↦ ?_) ?_ (fun n ↦ Eventually.of_forall fun z ↦ ?_) (Eventually.of_forall fun z ↦ ?_)
-  · exact (continuous_divergence ((hχn1 n).smul hY)).aestronglyMeasurable.mul hum
-  · refine ((integrable_confFactor_pow hd1).const_mul M).add
-      ((integrable_rpow_neg ?_).const_mul _)
-    have : (2 : ℝ) ≤ d := by exact_mod_cast hd
-    linarith
-  · rw [norm_mul]
-    refine (mul_le_of_le_one_right (norm_nonneg _) (hu1 z)).trans ?_
-    rw [hdiv]
-    refine (norm_add_le _ _).trans (add_le_add ?_ (hbound n z))
-    rw [norm_mul, divergence_pullField hd hΦ ht, norm_mul,
-      Real.norm_of_nonneg (pow_nonneg (confFactor_pos z).le d),
-      Real.norm_of_nonneg (show 0 ≤ χn n z from χ.nonneg), mul_comm M]
-    refine (mul_le_of_le_one_left (mul_nonneg (pow_nonneg (confFactor_pos z).le d)
-      (norm_nonneg _)) χ.le_one).trans ?_
-    exact mul_le_mul_of_nonneg_left (hM _ (mem_univ _)) (pow_nonneg (confFactor_pos z).le d)
-  · refine tendsto_const_nhds.congr' ?_
-    have hbig : ∀ᶠ n : ℕ in atTop, ‖z‖ < R n :=
-      (tendsto_atTop_add_const_right atTop 1 tendsto_natCast_atTop_atTop).eventually_gt_atTop _
-    filter_upwards [hbig] with n hn
-    have hone : χn n =ᶠ[𝓝 z] fun _ ↦ 1 := by
-      filter_upwards [continuous_norm.continuousAt.eventually_lt_const hn] with w hw
-      refine χ.one_of_mem_closedBall ?_
-      rw [mem_closedBall_zero_iff, norm_smul, norm_inv, Real.norm_of_nonneg (hR0 n).le,
-        inv_mul_le_iff₀ (hR0 n)]
-      change ‖w‖ ≤ R n * 1
-      linarith
-    rw [hdiv, hone.fderiv_eq, hone.eq_of_nhds, fderiv_fun_const, Pi.zero_apply,
-      _root_.zero_apply, add_zero, one_mul]
+  refine le_of_tendsto' (x := atTop) (ENNReal.tendsto_ofReal
+    (tendsto_integral_divergence_cutoff hd hΦ ht h1 χ rfl hum hu1)) fun n ↦ ?_
+  refine TauCeti.ofReal_integral_trace_fderiv_mul_le_weightedVariation hW hu
+    ((χ.contDiff.comp (contDiff_const_smul _)).smul hY)
+    (χ.hasCompactSupport.comp_smul
+      (inv_ne_zero (Nat.cast_add_one_pos (α := ℝ) n).ne')).smul_right
+    (subset_univ _) fun z ↦ ?_
+  rw [norm_smul, hexp, Real.norm_of_nonneg χ.nonneg, norm_pullField ht]
+  refine (mul_le_of_le_one_left (mul_nonneg (pow_nonneg (confFactor_pos z).le _)
+    (norm_nonneg _)) χ.le_one).trans ?_
+  exact mul_le_of_le_one_right (pow_nonneg (confFactor_pos z).le _) (h1 _)
 
+/-- A smooth compactly supported function `g` of `ℝ^d` is `Φ ∘ φ` with `Φ` smooth on `ℝ^{d+1}`
+and zero at the south pole. -/
+private theorem exists_contDiff_comp_invStereo_eq {g : EuclideanSpace ℝ (Fin d) → Amb d}
+    (hgs : ContDiff ℝ ∞ g) (hgc : HasCompactSupport g) :
+    ∃ Φ : Amb d → Amb d, ContDiff ℝ ∞ Φ ∧ (∀ z, Φ (invStereo d z) = g z) ∧
+      ∀ x : Sph d, Φ x = 0 ∨ ∃ z, x = invStereo d z := by
+  set β : Amb d → ℝ := fun v ↦ Real.smoothTransition (4 * ‖v‖ ^ 2 - 1)
+  have hβs : ContDiff ℝ ∞ β :=
+    Real.smoothTransition.contDiff.comp ((contDiff_const.mul (contDiff_norm_sq ℝ)).sub
+      contDiff_const)
+  set Φ : Amb d → Amb d := fun v ↦ β v • northExt g v with hΦ
+  have hΦx (x : Sph d) : Φ x = northExt g (x : Amb d) := by
+    have h : β x = 1 := by
+      refine Real.smoothTransition.one_of_one_le ?_
+      rw [norm_eq_of_mem_sphere x]; norm_num
+    simp only [hΦ, h, one_smul]
+  have hΦφ (z : EuclideanSpace ℝ (Fin d)) : Φ (invStereo d z) = g z := by
+    rw [hΦx, northExt_invStereo]
+  -- the values on the sphere
+  have hval (x : Sph d) : Φ x = 0 ∨ ∃ z, x = invStereo d z := by
+    by_cases h : 0 < 1 + (x : Amb d) 0
+    · exact Or.inr ⟨_, (invStereo_stereoProj h.ne').symm⟩
+    · exact Or.inl (by rw [hΦx, northExt_of_norm_eq_one, ite_eq_right h])
+  refine ⟨Φ, ?_, hΦφ, hval⟩
+  refine contDiff_iff_contDiffAt.2 fun v ↦ ?_
+  by_cases hv : v = 0
+  · refine (contDiffAt_const (c := (0 : Amb d))).congr_of_eventuallyEq ?_
+    have h : ∀ᶠ w : Amb d in 𝓝 v, ‖w‖ < 1 / 2 := by
+      refine continuous_norm.continuousAt.eventually_lt_const ?_
+      simp [hv]
+    filter_upwards [h] with w hw
+    have : β w = 0 := by
+      refine Real.smoothTransition.zero_of_nonpos ?_
+      nlinarith [norm_nonneg w]
+    simp only [hΦ, this, zero_smul]
+  · exact hβs.contDiffAt.smul
+      ((contDiffOn_northExt hgs hgc).contDiffAt (isOpen_compl_singleton.mem_nhds hv))
 /-- Every field of `ℝ^d` bounded by `λ^{d-1}` is the pull back of a tangent field of norm at most
 `1`. -/
 theorem exists_pullField_eq {Y : EuclideanSpace ℝ (Fin d) → EuclideanSpace ℝ (Fin d)}
@@ -485,37 +508,8 @@ theorem exists_pullField_eq {Y : EuclideanSpace ℝ (Fin d) → EuclideanSpace �
       div_mul_cancel₀ _ (by positivity : (0 : ℝ) < 1 + ‖z‖ ^ 2).ne'
     have h' : a z = -confFactor z * ⟪z, Z z⟫_ℝ := rfl
     linear_combination a z * h - h'
-  set β : Amb d → ℝ := fun v ↦ Real.smoothTransition (4 * ‖v‖ ^ 2 - 1)
-  have hβs : ContDiff ℝ ∞ β :=
-    Real.smoothTransition.contDiff.comp ((contDiff_const.mul (contDiff_norm_sq ℝ)).sub
-      contDiff_const)
-  set Φ : Amb d → Amb d := fun v ↦ β v • northExt g v with hΦ
-  have hΦx (x : Sph d) : Φ x = northExt g (x : Amb d) := by
-    have h : β x = 1 := by
-      refine Real.smoothTransition.one_of_one_le ?_
-      rw [norm_eq_of_mem_sphere x]; norm_num
-    simp only [hΦ, h, one_smul]
-  have hΦφ (z : EuclideanSpace ℝ (Fin d)) : Φ (invStereo d z) = g z := by
-    rw [hΦx, northExt_invStereo]
-  -- the values on the sphere
-  have hval (x : Sph d) : Φ x = 0 ∨ ∃ z, x = invStereo d z := by
-    by_cases h : 0 < 1 + (x : Amb d) 0
-    · exact Or.inr ⟨_, (invStereo_stereoProj h.ne').symm⟩
-    · exact Or.inl (by rw [hΦx, northExt_of_norm_eq_one, ite_eq_right h])
-  refine ⟨Φ, ?_, fun x ↦ ?_, fun x ↦ ?_, funext fun z ↦ ?_⟩
-  · refine contDiff_iff_contDiffAt.2 fun v ↦ ?_
-    by_cases hv : v = 0
-    · refine (contDiffAt_const (c := (0 : Amb d))).congr_of_eventuallyEq ?_
-      have h : ∀ᶠ w : Amb d in 𝓝 v, ‖w‖ < 1 / 2 := by
-        refine continuous_norm.continuousAt.eventually_lt_const ?_
-        simp [hv]
-      filter_upwards [h] with w hw
-      have : β w = 0 := by
-        refine Real.smoothTransition.zero_of_nonpos ?_
-        nlinarith [norm_nonneg w]
-      simp only [hΦ, this, zero_smul]
-    · exact hβs.contDiffAt.smul
-        ((contDiffOn_northExt hgs hgc).contDiffAt (isOpen_compl_singleton.mem_nhds hv))
+  obtain ⟨Φ, hΦ, hΦφ, hval⟩ := exists_contDiff_comp_invStereo_eq hgs hgc
+  refine ⟨Φ, hΦ, fun x ↦ ?_, fun x ↦ ?_, funext fun z ↦ ?_⟩
   · rcases hval x with h | ⟨z, rfl⟩
     · rw [h, inner_zero_left]
     · rw [hΦφ, htan]

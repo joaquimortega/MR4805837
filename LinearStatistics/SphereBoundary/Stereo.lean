@@ -5,9 +5,10 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
-public import LinearStatistics.EssentialBoundary
+public import TauCeti.Analysis.BoundedVariation.EssentialBoundary
 public import LinearStatistics.SphereCalculus
 import TauCeti.Geometry.Euclidean.Volume.Sphere
+import HarmonicEnsemble.Zonal
 
 /-!
 # The stereographic projection and the measure theoretic boundary
@@ -94,7 +95,7 @@ theorem tail_invStereo (z : EuclideanSpace ℝ (Fin d)) :
   ring
 
 /-- `|φ(z) - φ(w)|² = λ(z) λ(w) |z - w|²` for the inverse `φ` of the stereographic projection. -/
-theorem dist_invStereo_sq_aux (z w : EuclideanSpace ℝ (Fin d)) :
+theorem dist_invStereo_sq (z w : EuclideanSpace ℝ (Fin d)) :
     dist (invStereo d z) (invStereo d w) ^ 2 = confFactor z * confFactor w * dist z w ^ 2 := by
   rw [Subtype.dist_eq, dist_eq_norm, dist_eq_norm, norm_sub_sq_real, norm_sub_sq_real,
     inner_eq_zero_add_tail, norm_eq_of_mem_sphere, norm_eq_of_mem_sphere, invStereo_zero,
@@ -147,7 +148,7 @@ private theorem measure_image_invStereo_band (k : ℕ) {q : ℝ} (hq : 1 < q) (j
   have hb : 0 < q ^ (j + 1) := zpow_pos hq0 _
   have hd (z w : EuclideanSpace ℝ (Fin d)) : dist (invStereo d z) (invStereo d w) =
       √(confFactor z * confFactor w) * dist z w := by
-    rw [← Real.sqrt_sq dist_nonneg, dist_invStereo_sq_aux,
+    rw [← Real.sqrt_sq dist_nonneg, dist_invStereo_sq,
       Real.sqrt_mul (mul_nonneg (confFactor_pos _).le (confFactor_pos _).le),
       Real.sqrt_sq dist_nonneg]
   have h1 : LipschitzOnWith (q ^ (j + 1)).toNNReal (invStereo d) S := by
@@ -186,7 +187,7 @@ private theorem measure_image_invStereo_band (k : ℕ) {q : ℝ} (hq : 1 < q) (j
         mul_inv_cancel₀ ha.ne', one_pow, ENNReal.ofReal_one, one_mul]
 
 /-- The change of the Hausdorff measure under the stereographic projection. -/
-theorem euclideanHausdorffMeasure_image_invStereo_aux (k : ℕ) (B : Set (EuclideanSpace ℝ (Fin d))) :
+theorem euclideanHausdorffMeasure_image_invStereo (k : ℕ) (B : Set (EuclideanSpace ℝ (Fin d))) :
     μHE[k] (invStereo d '' B) = ∫⁻ z in B, ENNReal.ofReal (confFactor z ^ k) ∂μHE[k] := by
   set I := ∫⁻ z in B, ENNReal.ofReal (confFactor z ^ k) ∂μHE[k]
   set T := μHE[k] (invStereo d '' B) with hT
@@ -252,93 +253,6 @@ theorem euclideanHausdorffMeasure_image_invStereo_aux (k : ℕ) (B : Set (Euclid
   · filter_upwards [self_mem_nhdsWithin] with q hq using (key q hq).1
   · filter_upwards [self_mem_nhdsWithin] with q hq using (key q hq).2
 
-/-- The surface measure of the sphere is the image of the measure `λ^d dz`. -/
-private theorem sphereMeasure_eq_map (hd : 1 ≤ d) :
-    sphereMeasure d = (volume.withDensity fun z : EuclideanSpace ℝ (Fin d) ↦
-      ENNReal.ofReal (confFactor z ^ d)).map (invStereo d) := by
-  have hH : sphereMeasure d = (μHE[d] : Measure (Sph d)) := by
-    have h1 : sphereMeasure d = (μHE[d] : Measure (Amb d)).comap (↑) := by
-      rw [sphereMeasure, TauCeti.toSphere_volume_eq_comap_euclideanHausdorffMeasure,
-        finrank_euclideanSpace_fin, Nat.add_sub_cancel]
-    ext s _
-    rw [h1, (MeasurableEmbedding.subtypeVal Metric.isClosed_sphere.measurableSet).comap_apply,
-      isometry_subtypeVal.euclideanHausdorffMeasure_image]
-  have hvol : (μHE[d] : Measure (EuclideanSpace ℝ (Fin d))) = volume :=
-    EuclideanSpace.euclideanHausdorffMeasure_eq_volume d
-  ext s hs
-  rw [Measure.map_apply continuous_invStereo.measurable hs,
-    withDensity_apply _ (continuous_invStereo.measurable hs), hH]
-  have h := euclideanHausdorffMeasure_image_invStereo_aux d (invStereo d ⁻¹' s)
-  rw [hvol] at h
-  rw [← h, image_preimage_eq_inter_range]
-  set S : Sph d := ⟨-EuclideanSpace.single 0 1, by simp⟩ with hS
-  have hr : ({S}ᶜ : Set (Sph d)) ⊆ range (invStereo d) := by
-    intro x hx
-    have hx1 : ‖(x : Amb d)‖ = 1 := norm_eq_of_mem_sphere x
-    have hn := norm_sq_eq_zero_add_tail (x : Amb d)
-    rw [hx1] at hn
-    have h0 : 1 + (x : Amb d) 0 ≠ 0 := by
-      intro h0
-      have hx0 : (x : Amb d) 0 = -1 := by linarith
-      rw [hx0] at hn
-      have ht : tailCLM d (x : Amb d) = 0 := by
-        rw [← norm_eq_zero, ← sq_eq_zero_iff]; linarith
-      refine hx (Subtype.ext ?_)
-      ext i
-      cases i using Fin.cases with
-      | zero => simp [hS, hx0]
-      | succ i =>
-        have := congrArg (fun v : EuclideanSpace ℝ (Fin d) ↦ v i) ht
-        simpa [hS, tailCLM_apply] using this
-    refine ⟨stereoProj d x, ?_⟩
-    have hl : confFactor (stereoProj d x) = 1 + (x : Amb d) 0 := by
-      have ht : ‖tailCLM d (x : Amb d)‖ ^ 2 = 1 - (x : Amb d) 0 ^ 2 := by linarith
-      rw [confFactor, stereoProj, norm_smul, mul_pow, Real.norm_eq_abs, sq_abs, ht]
-      have h2 : 2 + (x : Amb d) 0 * 2 ≠ 0 := fun h ↦ h0 (by linarith)
-      field_simp
-      rw [div_eq_one_iff_eq fun h ↦ h2 (by linear_combination h)]
-      ring
-    refine Subtype.ext (PiLp.ext fun i ↦ ?_)
-    cases i using Fin.cases with
-    | zero => rw [invStereo_zero, hl, add_sub_cancel_left]
-    | succ i =>
-      have := congrArg (fun v : EuclideanSpace ℝ (Fin d) ↦ v i) (tail_invStereo (stereoProj d x))
-      rw [← tailCLM_apply, this, hl, stereoProj, smul_smul, mul_inv_cancel₀ h0, one_smul,
-        tailCLM_apply]
-  refine (measure_inter_conull (measure_mono_null (compl_subset_comm.1 hr) ?_)).symm
-  have : NullSingletonClass (μH[(d : ℝ)] : Measure (Sph d)) :=
-    Measure.nullSingletonClass_hausdorff _ (by exact_mod_cast hd)
-  rw [Measure.euclideanHausdorffMeasure_def, _root_.smul_apply, measure_singleton, smul_zero]
-
-/-- The normalized surface measure is `ω_d⁻¹` times the image of `λ^d dz`. -/
-theorem normSphereMeasure_eq_map (hd : 1 ≤ d) :
-    normSphereMeasure d = ENNReal.ofReal (sphereArea d)⁻¹ •
-      (volume.withDensity fun z : EuclideanSpace ℝ (Fin d) ↦
-        ENNReal.ofReal (confFactor z ^ d)).map (invStereo d) := by
-  have hu : sphereMeasure d univ = ENNReal.ofReal (sphereArea d) := by
-    rw [sphereMeasure, TauCeti.toSphere_volume_eq_comap_euclideanHausdorffMeasure,
-      (MeasurableEmbedding.subtypeVal Metric.isClosed_sphere.measurableSet).comap_apply, image_univ,
-      Subtype.range_coe, TauCeti.euclideanHausdorffMeasure_sphere_zero_one_eq_ofReal,
-      finrank_euclideanSpace_fin, sphereArea]
-    push_cast
-    rfl
-  have hpos : 0 < sphereArea d := by
-    unfold sphereArea
-    have := Real.Gamma_pos_of_pos (show (0 : ℝ) < ((d : ℝ) + 1) / 2 by positivity)
-    positivity
-  rw [← sphereMeasure_eq_map hd, normSphereMeasure, hu, ENNReal.ofReal_inv_of_pos hpos]
-
-/-- The image of the surface measure: `∫ F dσ = ω_d⁻¹ ∫ F(φ(z)) λ(z)^d dz`. -/
-theorem lintegral_comp_invStereo_aux (hd : 1 ≤ d) {F : Sph d → ℝ≥0∞} (hF : Measurable F) :
-    ∫⁻ x, F x ∂normSphereMeasure d =
-      ENNReal.ofReal (sphereArea d)⁻¹ * ∫⁻ z : EuclideanSpace ℝ (Fin d),
-        F (invStereo d z) * ENNReal.ofReal (confFactor z ^ d) := by
-  rw [normSphereMeasure_eq_map hd, lintegral_smul_measure,
-    lintegral_map hF continuous_invStereo.measurable, lintegral_withDensity_eq_lintegral_mul _
-      (by exact (continuous_confFactor.pow d).measurable.ennreal_ofReal)
-      (by exact hF.comp continuous_invStereo.measurable), smul_eq_mul]
-  simp only [Pi.mul_apply, mul_comm]
-
 /-- A point of the sphere other than the south pole is the image of its projection. -/
 theorem invStereo_stereoProj {x : Sph d} (h0 : 1 + (x : Amb d) 0 ≠ 0) :
     invStereo d (stereoProj d x) = x := by
@@ -358,6 +272,77 @@ theorem invStereo_stereoProj {x : Sph d} (h0 : 1 + (x : Amb d) 0 ≠ 0) :
     have := congrArg (fun v : EuclideanSpace ℝ (Fin d) ↦ v i) (tail_invStereo (stereoProj d x))
     rw [← tailCLM_apply, this, hl, stereoProj, smul_smul, mul_inv_cancel₀ h0, one_smul,
       tailCLM_apply]
+
+/-- The complement of the range of `φ` is the south pole, which is null for `H^k`, `k ≥ 1`. -/
+theorem euclideanHausdorffMeasure_inter_range_invStereo {k : ℕ} (hk : 0 < k) (s : Set (Sph d)) :
+    μHE[k] (s ∩ range (invStereo d)) = μHE[k] s := by
+  set S : Sph d := ⟨-EuclideanSpace.single 0 1, by simp⟩ with hS
+  have hr : ({S}ᶜ : Set (Sph d)) ⊆ range (invStereo d) := by
+    intro x hx
+    have hn := norm_sq_eq_zero_add_tail (x : Amb d)
+    rw [norm_eq_of_mem_sphere x] at hn
+    refine ⟨stereoProj d x, invStereo_stereoProj fun h0 ↦ hx (Subtype.ext ?_)⟩
+    have hx0 : (x : Amb d) 0 = -1 := by linarith
+    rw [hx0] at hn
+    have ht : tailCLM d (x : Amb d) = 0 := by
+      rw [← norm_eq_zero, ← sq_eq_zero_iff]; linarith
+    ext i
+    cases i using Fin.cases with
+    | zero => simp [hS, hx0]
+    | succ i =>
+      have := congrArg (fun v : EuclideanSpace ℝ (Fin d) ↦ v i) ht
+      simpa [hS, tailCLM_apply] using this
+  refine measure_inter_conull (measure_mono_null (compl_subset_comm.1 hr) ?_)
+  have : NullSingletonClass (μH[(k : ℝ)] : Measure (Sph d)) :=
+    Measure.nullSingletonClass_hausdorff _ (by exact_mod_cast hk)
+  rw [Measure.euclideanHausdorffMeasure_def, _root_.smul_apply, measure_singleton, smul_zero]
+
+/-- The surface measure of the sphere is the image of the measure `λ^d dz`. -/
+private theorem sphereMeasure_eq_map (hd : 1 ≤ d) :
+    sphereMeasure d = (volume.withDensity fun z : EuclideanSpace ℝ (Fin d) ↦
+      ENNReal.ofReal (confFactor z ^ d)).map (invStereo d) := by
+  have hH : sphereMeasure d = (μHE[d] : Measure (Sph d)) := by
+    have h1 : sphereMeasure d = (μHE[d] : Measure (Amb d)).comap (↑) := by
+      rw [sphereMeasure, TauCeti.toSphere_volume_eq_comap_euclideanHausdorffMeasure,
+        finrank_euclideanSpace_fin, Nat.add_sub_cancel]
+    ext s _
+    rw [h1, (MeasurableEmbedding.subtypeVal Metric.isClosed_sphere.measurableSet).comap_apply,
+      isometry_subtypeVal.euclideanHausdorffMeasure_image]
+  have hvol : (μHE[d] : Measure (EuclideanSpace ℝ (Fin d))) = volume :=
+    EuclideanSpace.euclideanHausdorffMeasure_eq_volume d
+  ext s hs
+  rw [Measure.map_apply continuous_invStereo.measurable hs,
+    withDensity_apply _ (continuous_invStereo.measurable hs), hH]
+  have h := euclideanHausdorffMeasure_image_invStereo d (invStereo d ⁻¹' s)
+  rw [hvol] at h
+  rw [← h, image_preimage_eq_inter_range, euclideanHausdorffMeasure_inter_range_invStereo hd]
+
+/-- The normalized surface measure is `ω_d⁻¹` times the image of `λ^d dz`. -/
+theorem normSphereMeasure_eq_map (hd : 1 ≤ d) :
+    normSphereMeasure d = ENNReal.ofReal (sphereArea d)⁻¹ •
+      (volume.withDensity fun z : EuclideanSpace ℝ (Fin d) ↦
+        ENNReal.ofReal (confFactor z ^ d)).map (invStereo d) := by
+  have hu : sphereMeasure d univ = ENNReal.ofReal (sphereArea d) := by
+    rw [sphereMeasure, TauCeti.toSphere_volume_eq_comap_euclideanHausdorffMeasure,
+      (MeasurableEmbedding.subtypeVal Metric.isClosed_sphere.measurableSet).comap_apply, image_univ,
+      Subtype.range_coe, TauCeti.euclideanHausdorffMeasure_sphere_zero_one_eq_ofReal,
+      finrank_euclideanSpace_fin, sphereArea]
+    push_cast
+    rfl
+  rw [← sphereMeasure_eq_map hd, normSphereMeasure, hu,
+    ENNReal.ofReal_inv_of_pos
+      (show 0 < sphereArea d from HarmonicEnsemble.sphereArea_pos d)]
+
+/-- The image of the surface measure: `∫ F dσ = ω_d⁻¹ ∫ F(φ(z)) λ(z)^d dz`. -/
+theorem lintegral_comp_invStereo (hd : 1 ≤ d) {F : Sph d → ℝ≥0∞} (hF : Measurable F) :
+    ∫⁻ x, F x ∂normSphereMeasure d =
+      ENNReal.ofReal (sphereArea d)⁻¹ * ∫⁻ z : EuclideanSpace ℝ (Fin d),
+        F (invStereo d z) * ENNReal.ofReal (confFactor z ^ d) := by
+  rw [normSphereMeasure_eq_map hd, lintegral_smul_measure,
+    lintegral_map hF continuous_invStereo.measurable, lintegral_withDensity_eq_lintegral_mul _
+      (by exact (continuous_confFactor.pow d).measurable.ennreal_ofReal)
+      (by exact hF.comp continuous_invStereo.measurable), smul_eq_mul]
+  simp only [Pi.mul_apply, mul_comm]
 
 /-- `1 + φ₀ = λ`. -/
 theorem one_add_invStereo_zero (z : EuclideanSpace ℝ (Fin d)) :
@@ -395,172 +380,230 @@ private theorem tendsto_zero_of_le_const_mul {f g : ℝ → ℝ≥0∞} {c K : �
   exact tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds h2
     (Eventually.of_forall fun _ ↦ zero_le) h
 
+/-! ### Densities at a point and at its image -/
+
+/-- The measure `λ^d dz` of `ℝ^d`, a multiple of the pull back of the surface measure. -/
+private abbrev confVolume (d : ℕ) : Measure (EuclideanSpace ℝ (Fin d)) :=
+  volume.withDensity fun w ↦ ENNReal.ofReal (confFactor w ^ d)
+
+/-- The surface measure in the chart. -/
+private theorem normSphereMeasure_eq_confVolume (hd : 1 ≤ d) {E : Set (Sph d)}
+    (hE : MeasurableSet E) :
+    normSphereMeasure d E =
+      ENNReal.ofReal (sphereArea d)⁻¹ * confVolume d (invStereo d ⁻¹' E) := by
+  rw [normSphereMeasure_eq_map hd, _root_.smul_apply,
+    Measure.map_apply continuous_invStereo.measurable hE, smul_eq_mul]
+
+private theorem ofReal_inv_sphereArea_ne_zero (d : ℕ) : ENNReal.ofReal (sphereArea d)⁻¹ ≠ 0 :=
+  (ENNReal.ofReal_pos.2 (inv_pos.2 (HarmonicEnsemble.sphereArea_pos d))).ne'
+
+/-- The ratios that define the densities, read in the chart. -/
+private theorem normSphereMeasure_ratio_eq (hd : 1 ≤ d) {E : Set (Sph d)} (hE : MeasurableSet E)
+    (x : Sph d) (r : ℝ) :
+    normSphereMeasure d (E ∩ Metric.closedBall x r) /
+        normSphereMeasure d (Metric.closedBall x r) =
+      confVolume d (invStereo d ⁻¹' E ∩ invStereo d ⁻¹' Metric.closedBall x r) /
+        confVolume d (invStereo d ⁻¹' Metric.closedBall x r) := by
+  rw [normSphereMeasure_eq_confVolume hd (hE.inter measurableSet_closedBall),
+    normSphereMeasure_eq_confVolume hd measurableSet_closedBall, preimage_inter,
+    ENNReal.mul_div_mul_left _ _ (ofReal_inv_sphereArea_ne_zero d) ENNReal.ofReal_ne_top]
+
+/-- Near `z` the conformal factor is between `λ(z)/2` and `2 λ(z)`. -/
+private theorem exists_confFactor_mem_closedBall (z : EuclideanSpace ℝ (Fin d)) :
+    ∃ δ > 0, ∀ w ∈ Metric.closedBall z δ,
+      confFactor z / 2 ≤ confFactor w ∧ confFactor w ≤ 2 * confFactor z := by
+  have hl0 : 0 < confFactor z := confFactor_pos z
+  have h : ∀ᶠ w in 𝓝 z, confFactor w ∈ Icc (confFactor z / 2) (2 * confFactor z) :=
+    continuous_confFactor.continuousAt (Icc_mem_nhds (by linarith) (by linarith))
+  exact Metric.nhds_basis_closedBall.eventually_iff.1 h
+
+variable {z : EuclideanSpace ℝ (Fin d)} {δ : ℝ}
+
+/-- `λ^d dz` and `dz` are comparable near `z`. -/
+private theorem confVolume_mem_Icc_of_subset (hball : ∀ w ∈ Metric.closedBall z δ,
+      confFactor z / 2 ≤ confFactor w ∧ confFactor w ≤ 2 * confFactor z)
+    {s : Set (EuclideanSpace ℝ (Fin d))} (hs : s ⊆ Metric.closedBall z δ) :
+    ENNReal.ofReal ((confFactor z / 2) ^ d) * volume s ≤ confVolume d s ∧
+      confVolume d s ≤ ENNReal.ofReal ((2 * confFactor z) ^ d) * volume s := by
+  have hl0 : 0 < confFactor z := confFactor_pos z
+  have hm : Measurable fun w : EuclideanSpace ℝ (Fin d) ↦ ENNReal.ofReal (confFactor w ^ d) :=
+    (continuous_confFactor.pow d).measurable.ennreal_ofReal
+  rw [confVolume, withDensity_apply' _ s, ← setLIntegral_const, ← setLIntegral_const]
+  constructor
+  · refine setLIntegral_mono hm fun w hw ↦ ENNReal.ofReal_le_ofReal ?_
+    exact pow_le_pow_left₀ (by positivity) (hball w (hs hw)).1 d
+  · refine setLIntegral_mono measurable_const fun w hw ↦ ENNReal.ofReal_le_ofReal ?_
+    exact pow_le_pow_left₀ (confFactor_pos w).le (hball w (hs hw)).2 d
+
+/-- A small ball about `z` is mapped into the ball of radius `2 λ(z) s` about `φ(z)`. -/
+private theorem closedBall_subset_preimage_invStereo (hball : ∀ w ∈ Metric.closedBall z δ,
+      confFactor z / 2 ≤ confFactor w ∧ confFactor w ≤ 2 * confFactor z) {s : ℝ} (hs : s ≤ δ) :
+    Metric.closedBall z s ⊆
+      invStereo d ⁻¹' Metric.closedBall (invStereo d z) (2 * confFactor z * s) := by
+  intro w hw
+  have hl0 : 0 < confFactor z := confFactor_pos z
+  have hs0 : 0 ≤ s := dist_nonneg.trans hw
+  have hw' := (hball w (Metric.closedBall_subset_closedBall hs hw)).2
+  rw [mem_preimage, Metric.mem_closedBall]
+  refine le_of_sq_le_sq ?_ (by positivity)
+  rw [dist_invStereo_sq]
+  calc confFactor w * confFactor z * dist w z ^ 2
+      ≤ 2 * confFactor z * confFactor z * s ^ 2 := by
+        gcongr
+        exact Metric.mem_closedBall.1 hw
+    _ ≤ (2 * confFactor z * s) ^ 2 := by nlinarith [sq_nonneg (confFactor z * s)]
+
+/-- The preimage of a small ball about `φ(z)` is in the ball of radius `2 r / λ(z)` about `z`. -/
+private theorem preimage_invStereo_closedBall_subset (z : EuclideanSpace ℝ (Fin d)) {r : ℝ}
+    (hr : r ≤ confFactor z / 2) :
+    invStereo d ⁻¹' Metric.closedBall (invStereo d z) r ⊆
+      Metric.closedBall z (2 * (r / confFactor z)) := by
+  intro w hw
+  set l := confFactor z with hl
+  have hl0 : 0 < l := confFactor_pos z
+  rw [mem_preimage, Metric.mem_closedBall] at hw
+  have hr0 : 0 ≤ r := dist_nonneg.trans hw
+  have h1 := (abs_le.1 ((abs_confFactor_sub_le z w).trans hw)).1
+  have h2 : l / 2 ≤ confFactor w := by linarith
+  have h3 := pow_le_pow_left₀ dist_nonneg hw 2
+  rw [dist_invStereo_sq, ← hl] at h3
+  have h4 : l / 2 * l * dist w z ^ 2 ≤ r ^ 2 := le_trans (by gcongr) h3
+  rw [Metric.mem_closedBall]
+  refine le_of_sq_le_sq ?_ (by positivity)
+  rw [mul_pow, div_pow, ← mul_div_assoc, le_div_iff₀ (by positivity)]
+  nlinarith [sq_nonneg r]
+
+/-- The volume of a dilated ball. -/
+private theorem volume_closedBall_mul (z : EuclideanSpace ℝ (Fin d)) {a s : ℝ} (ha : 0 ≤ a)
+    (hs : 0 ≤ s) : volume (Metric.closedBall z (a * s)) =
+      ENNReal.ofReal (a ^ d) * volume (Metric.closedBall z s) := by
+  rw [Measure.addHaar_closedBall_mul volume z ha hs,
+    finrank_euclideanSpace_fin, Measure.addHaar_closedBall_center volume z]
+
+/-- Density `0` of `E` at `φ(z)` gives density `0` of `φ⁻¹ E` at `z`. -/
+private theorem hasDensityAt_zero_preimage_invStereo (hd : 1 ≤ d) {E : Set (Sph d)}
+    (hE : MeasurableSet E) (h : TauCeti.HasDensityAt (normSphereMeasure d) E (invStereo d z) 0) :
+    TauCeti.HasDensityAt volume (invStereo d ⁻¹' E) z 0 := by
+  obtain ⟨δ, hδ, hball⟩ := exists_confFactor_mem_closedBall z
+  set l := confFactor z with hl
+  have hl0 : 0 < l := confFactor_pos z
+  set x := invStereo d z with hx
+  rw [TauCeti.hasDensityAt_iff] at h ⊢
+  refine tendsto_zero_of_le_const_mul (c := 2 * l) (K := 16 ^ d) (by positivity) h ?_
+  filter_upwards [Ioo_mem_nhdsGT (show (0 : ℝ) < min (δ / 4) (1 / 4) by positivity)] with t ht
+  have ht0 : 0 < t := ht.1
+  have htδ : t ≤ δ / 4 := ht.2.le.trans (min_le_left _ _)
+  have ht4 : t ≤ 1 / 4 := ht.2.le.trans (min_le_right _ _)
+  have hr : 2 * l * t ≤ l / 2 := by nlinarith
+  have hsub : invStereo d ⁻¹' Metric.closedBall x (2 * l * t) ⊆ Metric.closedBall z (4 * t) := by
+    refine (preimage_invStereo_closedBall_subset z hr).trans_eq ?_
+    rw [← hl]
+    congr 1
+    field_simp
+    ring
+  rw [normSphereMeasure_ratio_eq hd hE]
+  have htt : Metric.closedBall z t ⊆ Metric.closedBall z δ :=
+    Metric.closedBall_subset_closedBall (by linarith)
+  have h4t : Metric.closedBall z (4 * t) ⊆ Metric.closedBall z δ :=
+    Metric.closedBall_subset_closedBall (by linarith)
+  have key := div_le_ofReal_mul_div (m := ((l / 2) ^ d)⁻¹) (n := ((8 * l) ^ d)⁻¹)
+    (a := volume (invStereo d ⁻¹' E ∩ Metric.closedBall z t))
+    (b := volume (Metric.closedBall z t))
+    (a' := confVolume d (invStereo d ⁻¹' E ∩ invStereo d ⁻¹' Metric.closedBall x (2 * l * t)))
+    (b' := confVolume d (invStereo d ⁻¹' Metric.closedBall x (2 * l * t)))
+    (by positivity) ?_ ?_
+  · refine key.trans_eq ?_
+    rw [inv_div_inv, ← div_pow, show 8 * l / (l / 2) = 16 by field_simp; ring]
+  · rw [ENNReal.ofReal_inv_of_pos (by positivity), ← ENNReal.div_eq_inv_mul,
+      ENNReal.le_div_iff_mul_le (Or.inl (ENNReal.ofReal_pos.2 (by positivity)).ne')
+        (Or.inl ENNReal.ofReal_ne_top), mul_comm]
+    refine (confVolume_mem_Icc_of_subset hball (inter_subset_right.trans htt)).1.trans
+      (measure_mono ?_)
+    exact inter_subset_inter_right _
+      (closedBall_subset_preimage_invStereo hball (by linarith))
+  · rw [ENNReal.ofReal_inv_of_pos (by positivity), ← ENNReal.div_eq_inv_mul]
+    refine ENNReal.div_le_of_le_mul' ?_
+    refine (measure_mono hsub).trans ((confVolume_mem_Icc_of_subset hball h4t).2.trans_eq ?_)
+    rw [volume_closedBall_mul z (by norm_num) ht0.le, ← mul_assoc,
+      ← ENNReal.ofReal_mul (by positivity), ← mul_pow, ← hl, show 2 * l * 4 = 8 * l by ring]
+
+/-- Density `0` of `φ⁻¹ E` at `z` gives density `0` of `E` at `φ(z)`. -/
+private theorem hasDensityAt_zero_of_preimage_invStereo (hd : 1 ≤ d) {E : Set (Sph d)}
+    (hE : MeasurableSet E) (h : TauCeti.HasDensityAt volume (invStereo d ⁻¹' E) z 0) :
+    TauCeti.HasDensityAt (normSphereMeasure d) E (invStereo d z) 0 := by
+  obtain ⟨δ, hδ, hball⟩ := exists_confFactor_mem_closedBall z
+  set l := confFactor z with hl
+  have hl0 : 0 < l := confFactor_pos z
+  set x := invStereo d z with hx
+  rw [TauCeti.hasDensityAt_iff] at h ⊢
+  refine tendsto_zero_of_le_const_mul (c := 2 / l) (K := 16 ^ d) (by positivity) h ?_
+  filter_upwards [Ioo_mem_nhdsGT (show (0 : ℝ) < min (l / 2) (δ * l / 2) by positivity)]
+    with r hr
+  have hr0 : 0 < r := hr.1
+  have hrl : r ≤ l / 2 := hr.2.le.trans (min_le_left _ _)
+  have hρ : 2 * (r / l) ≤ δ := by
+    rw [← mul_div_assoc, div_le_iff₀ hl0]
+    linarith [hr.2.le.trans (min_le_right _ _)]
+  have hρ0 : 0 < r / l := div_pos hr0 hl0
+  have hhalf : Metric.closedBall z (r / l / 2) ⊆ invStereo d ⁻¹' Metric.closedBall x r := by
+    refine (closedBall_subset_preimage_invStereo hball (by linarith)).trans_eq ?_
+    rw [← hl]
+    congr 2
+    field_simp
+  rw [normSphereMeasure_ratio_eq hd hE, show 2 / l * r = 2 * (r / l) by ring]
+  have key := div_le_ofReal_mul_div (m := (2 * l) ^ d) (n := (l / 8) ^ d)
+    (a := confVolume d (invStereo d ⁻¹' E ∩ invStereo d ⁻¹' Metric.closedBall x r))
+    (b := confVolume d (invStereo d ⁻¹' Metric.closedBall x r))
+    (a' := volume (invStereo d ⁻¹' E ∩ Metric.closedBall z (2 * (r / l))))
+    (b' := volume (Metric.closedBall z (2 * (r / l))))
+    (by positivity) ?_ ?_
+  · refine key.trans_eq ?_
+    rw [← div_pow, show 2 * l / (l / 8) = 16 by field_simp; ring]
+  · refine (measure_mono (inter_subset_inter_right _
+      (preimage_invStereo_closedBall_subset z hrl))).trans ?_
+    rw [← hl]
+    exact (confVolume_mem_Icc_of_subset hball
+      (inter_subset_right.trans (Metric.closedBall_subset_closedBall hρ))).2
+  · refine le_trans (le_of_eq ?_) ((confVolume_mem_Icc_of_subset hball
+      (Metric.closedBall_subset_closedBall (by linarith : r / l / 2 ≤ δ))).1.trans
+        (measure_mono hhalf))
+    rw [show 2 * (r / l) = 4 * (r / l / 2) by ring,
+      volume_closedBall_mul z (by norm_num) (by positivity : (0 : ℝ) ≤ r / l / 2), ← mul_assoc,
+      ← ENNReal.ofReal_mul (by positivity), ← mul_pow, ← hl, show l / 8 * 4 = l / 2 by ring]
+
 /-- The measure theoretic boundary is preserved by the stereographic projection. -/
-theorem preimage_essentialBoundary_invStereo_aux (hd : 1 ≤ d) {A : Set (Sph d)}
+theorem preimage_essentialBoundary_invStereo (hd : 1 ≤ d) {A : Set (Sph d)}
     (hA : MeasurableSet A) :
     invStereo d ⁻¹' TauCeti.essentialBoundary (normSphereMeasure d) A =
       TauCeti.essentialBoundary volume (invStereo d ⁻¹' A) := by
   ext z
-  set l := confFactor z with hl
-  have hl0 : 0 < l := confFactor_pos z
   set x := invStereo d z with hx
-  set ν := volume.withDensity fun w : EuclideanSpace ℝ (Fin d) ↦
-    ENNReal.ofReal (confFactor w ^ d) with hν
-  set c := ENNReal.ofReal (sphereArea d)⁻¹
-  have hc0 : c ≠ 0 := by
-    have : 0 < sphereArea d := by
-      unfold sphereArea
-      have := Real.Gamma_pos_of_pos (show (0 : ℝ) < ((d : ℝ) + 1) / 2 by positivity)
-      positivity
-    exact (ENNReal.ofReal_pos.2 (inv_pos.2 this)).ne'
-  have hσ {E : Set (Sph d)} (hE : MeasurableSet E) :
-      normSphereMeasure d E = c * ν (invStereo d ⁻¹' E) := by
-    rw [normSphereMeasure_eq_map hd, _root_.smul_apply,
-      Measure.map_apply continuous_invStereo.measurable hE, smul_eq_mul]
-  have hratio {E : Set (Sph d)} (hE : MeasurableSet E) (r : ℝ) :
-      normSphereMeasure d (E ∩ Metric.closedBall x r) /
-          normSphereMeasure d (Metric.closedBall x r) =
-        ν (invStereo d ⁻¹' E ∩ invStereo d ⁻¹' Metric.closedBall x r) /
-          ν (invStereo d ⁻¹' Metric.closedBall x r) := by
-    rw [hσ (hE.inter measurableSet_closedBall), hσ measurableSet_closedBall, preimage_inter,
-      ENNReal.mul_div_mul_left _ _ hc0 ENNReal.ofReal_ne_top]
-  obtain ⟨δ, hδ, hball⟩ : ∃ δ > 0, ∀ w ∈ Metric.closedBall z δ,
-      l / 2 ≤ confFactor w ∧ confFactor w ≤ 2 * l := by
-    have h : ∀ᶠ w in 𝓝 z, confFactor w ∈ Icc (l / 2) (2 * l) :=
-      continuous_confFactor.continuousAt (Icc_mem_nhds (by linarith) (by linarith))
-    exact Metric.nhds_basis_closedBall.eventually_iff.1 h
-  have hsmall {s : Set (EuclideanSpace ℝ (Fin d))} (hs : s ⊆ Metric.closedBall z δ) :
-      ENNReal.ofReal ((l / 2) ^ d) * volume s ≤ ν s ∧
-        ν s ≤ ENNReal.ofReal ((2 * l) ^ d) * volume s := by
-    have hm : Measurable fun w : EuclideanSpace ℝ (Fin d) ↦
-        ENNReal.ofReal (confFactor w ^ d) :=
-      (continuous_confFactor.pow d).measurable.ennreal_ofReal
-    rw [hν, withDensity_apply' _ s, ← setLIntegral_const, ← setLIntegral_const]
-    constructor
-    · refine setLIntegral_mono hm fun w hw ↦ ENNReal.ofReal_le_ofReal ?_
-      exact pow_le_pow_left₀ (by positivity) (hball w (hs hw)).1 d
-    · refine setLIntegral_mono measurable_const fun w hw ↦ ENNReal.ofReal_le_ofReal ?_
-      exact pow_le_pow_left₀ (confFactor_pos w).le (hball w (hs hw)).2 d
-  have hout {s : ℝ} (hs : s ≤ δ) :
-      Metric.closedBall z s ⊆ invStereo d ⁻¹' Metric.closedBall x (2 * l * s) := by
-    intro w hw
-    have hs0 : 0 ≤ s := dist_nonneg.trans hw
-    have hw' := (hball w (Metric.closedBall_subset_closedBall hs hw)).2
-    rw [mem_preimage, Metric.mem_closedBall]
-    refine le_of_sq_le_sq ?_ (by positivity)
-    rw [hx, dist_invStereo_sq_aux, ← hl]
-    calc confFactor w * l * dist w z ^ 2 ≤ 2 * l * l * s ^ 2 := by
-          gcongr
-          exact Metric.mem_closedBall.1 hw
-      _ ≤ (2 * l * s) ^ 2 := by nlinarith [sq_nonneg (l * s)]
-  have hin {r : ℝ} (hr : r ≤ l / 2) :
-      invStereo d ⁻¹' Metric.closedBall x r ⊆ Metric.closedBall z (2 * (r / l)) := by
-    intro w hw
-    rw [mem_preimage, Metric.mem_closedBall] at hw
-    have hr0 : 0 ≤ r := dist_nonneg.trans hw
-    have h1 := (abs_le.1 ((abs_confFactor_sub_le z w).trans (hx ▸ hw))).1
-    have h2 : l / 2 ≤ confFactor w := by linarith
-    have h3 := pow_le_pow_left₀ dist_nonneg hw 2
-    rw [hx, dist_invStereo_sq_aux, ← hl] at h3
-    have h4 : l / 2 * l * dist w z ^ 2 ≤ r ^ 2 := le_trans (by gcongr) h3
-    rw [Metric.mem_closedBall]
-    refine le_of_sq_le_sq ?_ (by positivity)
-    rw [mul_pow, div_pow, ← mul_div_assoc, le_div_iff₀ (by positivity)]
-    nlinarith [sq_nonneg r]
-  have hvol (a : ℝ) (ha : 0 ≤ a) (s : ℝ) (hs : 0 ≤ s) :
-      volume (Metric.closedBall z (a * s)) =
-        ENNReal.ofReal (a ^ d) * volume (Metric.closedBall z s) := by
-    rw [Measure.addHaar_closedBall_mul volume z ha hs,
-      finrank_euclideanSpace_fin, Measure.addHaar_closedBall_center volume z]
   have hzero {E : Set (Sph d)} (hE : MeasurableSet E) :
       TauCeti.HasDensityAt (normSphereMeasure d) E x 0 ↔
-        TauCeti.HasDensityAt volume (invStereo d ⁻¹' E) z 0 := by
-    rw [TauCeti.hasDensityAt_iff, TauCeti.hasDensityAt_iff]
-    refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩
-    · refine tendsto_zero_of_le_const_mul (c := 2 * l) (K := 16 ^ d) (by positivity) h ?_
-      filter_upwards [Ioo_mem_nhdsGT (show (0 : ℝ) < min (δ / 4) (1 / 4) by positivity)]
-        with t ht
-      have ht0 : 0 < t := ht.1
-      have htδ : t ≤ δ / 4 := ht.2.le.trans (min_le_left _ _)
-      have ht4 : t ≤ 1 / 4 := ht.2.le.trans (min_le_right _ _)
-      have hr : 2 * l * t ≤ l / 2 := by nlinarith
-      have hsub : invStereo d ⁻¹' Metric.closedBall x (2 * l * t) ⊆
-          Metric.closedBall z (4 * t) := by
-        refine (hin hr).trans_eq ?_
-        congr 1
-        field_simp
-        ring
-      rw [hratio hE]
-      have htt : Metric.closedBall z t ⊆ Metric.closedBall z δ :=
-        Metric.closedBall_subset_closedBall (by linarith)
-      have h4t : Metric.closedBall z (4 * t) ⊆ Metric.closedBall z δ :=
-        Metric.closedBall_subset_closedBall (by linarith)
-      have key := div_le_ofReal_mul_div (m := ((l / 2) ^ d)⁻¹) (n := ((8 * l) ^ d)⁻¹)
-        (a := volume (invStereo d ⁻¹' E ∩ Metric.closedBall z t))
-        (b := volume (Metric.closedBall z t))
-        (a' := ν (invStereo d ⁻¹' E ∩ invStereo d ⁻¹' Metric.closedBall x (2 * l * t)))
-        (b' := ν (invStereo d ⁻¹' Metric.closedBall x (2 * l * t)))
-        (by positivity) ?_ ?_
-      · refine key.trans_eq ?_
-        rw [inv_div_inv, ← div_pow, show 8 * l / (l / 2) = 16 by field_simp; ring]
-      · rw [ENNReal.ofReal_inv_of_pos (by positivity), ← ENNReal.div_eq_inv_mul,
-          ENNReal.le_div_iff_mul_le (Or.inl (ENNReal.ofReal_pos.2 (by positivity)).ne')
-            (Or.inl ENNReal.ofReal_ne_top), mul_comm]
-        refine (hsmall (inter_subset_right.trans htt)).1.trans (measure_mono ?_)
-        exact inter_subset_inter_right _ (hout (by linarith))
-      · rw [ENNReal.ofReal_inv_of_pos (by positivity), ← ENNReal.div_eq_inv_mul]
-        refine ENNReal.div_le_of_le_mul' ?_
-        refine (measure_mono hsub).trans ((hsmall h4t).2.trans_eq ?_)
-        rw [hvol 4 (by norm_num) t ht0.le, ← mul_assoc, ← ENNReal.ofReal_mul (by positivity),
-          ← mul_pow, show 2 * l * 4 = 8 * l by ring]
-    · refine tendsto_zero_of_le_const_mul (c := 2 / l) (K := 16 ^ d) (by positivity) h ?_
-      filter_upwards [Ioo_mem_nhdsGT (show (0 : ℝ) < min (l / 2) (δ * l / 2) by positivity)]
-        with r hr
-      have hr0 : 0 < r := hr.1
-      have hrl : r ≤ l / 2 := hr.2.le.trans (min_le_left _ _)
-      have hρ : 2 * (r / l) ≤ δ := by
-        rw [← mul_div_assoc, div_le_iff₀ hl0]
-        linarith [hr.2.le.trans (min_le_right _ _)]
-      have hρ0 : 0 < r / l := div_pos hr0 hl0
-      have hhalf : Metric.closedBall z (r / l / 2) ⊆
-          invStereo d ⁻¹' Metric.closedBall x r := by
-        refine (hout (by linarith)).trans_eq ?_
-        congr 2
-        field_simp
-      rw [hratio hE, show 2 / l * r = 2 * (r / l) by ring]
-      have key := div_le_ofReal_mul_div (m := (2 * l) ^ d) (n := (l / 8) ^ d)
-        (a := ν (invStereo d ⁻¹' E ∩ invStereo d ⁻¹' Metric.closedBall x r))
-        (b := ν (invStereo d ⁻¹' Metric.closedBall x r))
-        (a' := volume (invStereo d ⁻¹' E ∩ Metric.closedBall z (2 * (r / l))))
-        (b' := volume (Metric.closedBall z (2 * (r / l))))
-        (by positivity) ?_ ?_
-      · refine key.trans_eq ?_
-        rw [← div_pow, show 2 * l / (l / 8) = 16 by field_simp; ring]
-      · refine (measure_mono (inter_subset_inter_right _ (hin hrl))).trans ?_
-        exact (hsmall (inter_subset_right.trans (Metric.closedBall_subset_closedBall hρ))).2
-      · refine le_trans (le_of_eq ?_) ((hsmall (Metric.closedBall_subset_closedBall
-          (by linarith : r / l / 2 ≤ δ))).1.trans (measure_mono hhalf))
-        rw [show 2 * (r / l) = 4 * (r / l / 2) by ring,
-          hvol 4 (by norm_num) (r / l / 2) (by positivity), ← mul_assoc,
-          ← ENNReal.ofReal_mul (by positivity), ← mul_pow, show l / 8 * 4 = l / 2 by ring]
+        TauCeti.HasDensityAt volume (invStereo d ⁻¹' E) z 0 :=
+    ⟨hasDensityAt_zero_preimage_invStereo hd hE, hasDensityAt_zero_of_preimage_invStereo hd hE⟩
+  -- density `1` is density `0` of the complement
   have hpos : ∀ᶠ r in 𝓝[>] 0, normSphereMeasure d (Metric.closedBall x r) ≠ 0 ∧
       normSphereMeasure d (Metric.closedBall x r) ≠ (⊤ : ℝ≥0∞) := by
     filter_upwards [self_mem_nhdsWithin] with r (hr : 0 < r)
     refine ⟨?_, measure_ne_top _ _⟩
-    set s := min δ (r / (2 * l)) with hs
+    obtain ⟨δ, hδ, hball⟩ := exists_confFactor_mem_closedBall z
+    have hl0 : 0 < confFactor z := confFactor_pos z
+    set s := min δ (r / (2 * confFactor z)) with hs
     have hs0 : 0 < s := lt_min hδ (by positivity)
     have hsub : Metric.closedBall z s ⊆ invStereo d ⁻¹' Metric.closedBall x r := by
-      refine (hout (min_le_left _ _)).trans (preimage_mono (Metric.closedBall_subset_closedBall ?_))
-      have := min_le_right δ (r / (2 * l))
+      refine (closedBall_subset_preimage_invStereo hball (min_le_left _ _)).trans
+        (preimage_mono (Metric.closedBall_subset_closedBall ?_))
+      have := min_le_right δ (r / (2 * confFactor z))
       rw [← hs, le_div_iff₀ (by positivity)] at this
       linarith
-    have hν0 : ν (Metric.closedBall z s) ≠ 0 := by
-      refine (lt_of_lt_of_le ?_ (hsmall (Metric.closedBall_subset_closedBall
-        (min_le_left _ _))).1).ne'
+    have hν0 : confVolume d (Metric.closedBall z s) ≠ 0 := by
+      refine (lt_of_lt_of_le ?_ (confVolume_mem_Icc_of_subset hball
+        (Metric.closedBall_subset_closedBall (min_le_left _ _))).1).ne'
       exact ENNReal.mul_pos (ENNReal.ofReal_pos.2 (by positivity)).ne'
         (Metric.measure_closedBall_pos volume z hs0).ne'
-    rw [hσ measurableSet_closedBall]
-    exact mul_ne_zero hc0 fun h0 ↦ hν0 (measure_mono_null hsub h0)
+    rw [normSphereMeasure_eq_confVolume hd measurableSet_closedBall]
+    exact mul_ne_zero (ofReal_inv_sphereArea_ne_zero d) fun h0 ↦ hν0 (measure_mono_null hsub h0)
   have hpos' : ∀ᶠ r in 𝓝[>] 0, volume (Metric.closedBall z r) ≠ 0 ∧
       volume (Metric.closedBall z r) ≠ (⊤ : ℝ≥0∞) := by
     filter_upwards [self_mem_nhdsWithin] with r (hr : 0 < r)

@@ -13,3 +13,13 @@
 * `sphereInteraction_sphereRegularize_le`: Jensen, Tonelli, invariance of `σ` and `geoDist` under `ν⁻¹`.
 * `sphereInteraction_le_of_sphereRegularize`: a subsequence of `f_n` converges a.e. (`TendstoInMeasure.exists_seq_tendsto_ae`); Fatou.
 **Names.** Weak compactness: see M02 (uniform bound, `c↓ℓ`; the import of `Lp/Dual` is there). `isSphereC1_sphereRegularize` and `tendsto_lintegral_sphereRegularize_sub` do not assume `d≥1`: use `TauCeti.Probability.map_smul_haarProb` for any `x₀`. Polar coordinates: `TauCeti.integral_eq_integral_toSphere_integral_Ioi`.
+
+## Implementation notes
+* The module is split into `SphereCalculus/Prelim` (extension, divergence, projections),
+  `SphereCalculus/Rotations` (the random rotation near the identity) and `SphereCalculus`.
+* Integration by parts: the cut-off is `χ(|z|²)`, smooth at the origin, and
+  `div(χ(|z|²) W) = χ(|z|²) div W` since `⟨W(z), z⟩ = 0`; no term with `η'` appears.
+* Total variation: the approximations of `-G/|G|` are composed with `v ↦ 2v/(1+|v|²)`, then the
+  tangent part is taken.
+* Jensen's inequality for powers is `TauCeti.rpow_lintegral_le_measure_univ_rpow_mul`. The vanishing
+  of `∫ div Z` for `Z ∈ C¹_c` is `TauCeti.integral_fderiv_eq_zero_of_hasCompactSupport`.

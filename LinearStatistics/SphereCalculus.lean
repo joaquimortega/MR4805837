@@ -12,17 +12,20 @@ import TauCeti.MeasureTheory.Function.Lp.Dual
 # Calculus and regularization on the sphere
 
 The gradient of a function of class `C¹` on the sphere, by means of its extension homogeneous of
-degree `0`; the integration by parts; and the regularization by an average over rotations near the
-identity.
+degree `0`; the integration by parts (`IsSphereC1.isSphereWeakGradient`); the uniqueness of weak
+gradients; and the regularization by an average over rotations near the identity, which converges in
+`L¹`, does not increase the energy, the total variation or the interaction of Proposition 2.15 of
+the paper, and gives the lower semicontinuity of the energy. For the choice of the weight of the
+average see item 1.15 of `NOTEBOOK.md`.
 
 ## Implementation notes
 
 * The definitions `homExt`, `IsSphereC1`, `sphereGrad` are in `SphereCalculus.Prelim`, and
   `rotBump`, `sphereRegularize` in `SphereCalculus.Rotations`.
-* SIMPLIFICATION: the cut-off in the integration by parts is `χ(|z|²)`, smooth at the origin, and
+* In the integration by parts the cut-off is `χ(|z|²)`, smooth at the origin, and
   `div (χ(|z|²) W) = χ(|z|²) div W` as `W` is normal to the radius.
-* SIMPLIFICATION: in `sphereTotalVar_eq` the retraction `v ↦ 2v / (1 + |v|²)` keeps the norm of the
-  smooth approximations at most `1` and fixes the values `0` and unit vectors of `-G/|G|`.
+* In `sphereTotalVar_eq` the retraction `v ↦ 2v / (1 + |v|²)` keeps the norm of the smooth
+  approximations at most `1` and fixes the values `0` and the unit vectors of `-G/|G|`.
 -/
 
 @[expose] public noncomputable section
@@ -34,11 +37,16 @@ namespace LinearStatistics
 
 variable {d : ℕ}
 
+/-- The trace of a continuous operator of rank one. -/
+private theorem trace_clm_smulRight (c : Amb d →L[ℝ] ℝ) (v : Amb d) :
+    LinearMap.trace ℝ (Amb d) (c.smulRight v : Amb d →ₗ[ℝ] Amb d) = c v :=
+  LinearMap.trace_smulRight (c : Amb d →ₗ[ℝ] ℝ) v
+
 /-- The gradient is tangent. -/
 theorem inner_sphereGrad_self (f : Sph d → ℝ) (x : Sph d) :
     ⟪sphereGrad f x, (x : Amb d)⟫_ℝ = 0 := by
   by_cases h : DifferentiableAt ℝ (homExt f) x
-  · rw [sphereGrad, inner_gradient_eq]
+  · rw [sphereGrad, inner_gradient_left]
     have h1 : HasDerivAt (fun s : ℝ ↦ homExt f (s • (x : Amb d)))
         (fderiv ℝ (homExt f) x x) 1 := by
       have hl : HasDerivAt (fun s : ℝ ↦ s • (x : Amb d)) (x : Amb d) 1 := by
@@ -57,7 +65,7 @@ theorem inner_sphereGrad_self (f : Sph d → ℝ) (x : Sph d) :
 /-- A `C¹` function is continuous. -/
 theorem IsSphereC1.continuous {f : Sph d → ℝ} (hf : IsSphereC1 f) : Continuous f := by
   have h : Continuous fun x : Sph d ↦ homExt f x :=
-    hf.continuousOn.comp_continuous continuous_subtypeVal coe_sph_ne_zero
+    hf.continuousOn.comp_continuous continuous_subtypeVal ne_zero_of_mem_unit_sphere
   simpa only [homExt_coe] using h
 
 /-- The gradient of a `C¹` function is continuous. -/
@@ -66,7 +74,7 @@ theorem IsSphereC1.continuous_sphereGrad {f : Sph d → ℝ} (hf : IsSphereC1 f)
   have h : ContinuousOn (fderiv ℝ (homExt f)) {0}ᶜ :=
     hf.continuousOn_fderiv_of_isOpen isOpen_compl_singleton le_rfl
   exact (InnerProductSpace.toDual ℝ (Amb d)).symm.continuous.comp
-    (h.comp_continuous continuous_subtypeVal coe_sph_ne_zero)
+    (h.comp_continuous continuous_subtypeVal ne_zero_of_mem_unit_sphere)
 
 /-- The derivative along the geodesic `t ↦ g γ(t)`. -/
 theorem IsSphereC1.hasDerivAt_geodesic (hd : 1 ≤ d) {f : Sph d → ℝ} (hf : IsSphereC1 f) (g : Rot d)
@@ -81,8 +89,8 @@ theorem IsSphereC1.hasDerivAt_geodesic (hd : 1 ≤ d) {f : Sph d → ℝ} (hf : 
     A.hasFDerivAt.comp_hasDerivAt t h1
   have h3 : HasFDerivAt (homExt f) (fderiv ℝ (homExt f) (g • circlePoint d t : Sph d))
       (A (circlePoint d t)) :=
-    (hf.differentiableAt (coe_sph_ne_zero (g • circlePoint d t))).hasFDerivAt
-  rw [sphereGrad, inner_gradient_eq]
+    (hf.differentiableAt (ne_zero_of_mem_unit_sphere (g • circlePoint d t))).hasFDerivAt
+  rw [sphereGrad, inner_gradient_left]
   refine (h3.comp_hasDerivAt t h2).congr_of_eventuallyEq (Eventually.of_forall fun s ↦ ?_)
   exact (homExt_coe f (g • circlePoint d s)).symm
 
@@ -111,7 +119,7 @@ theorem IsSphereC1.isSphereWeakGradient (hd : 1 ≤ d) {f : Sph d → ℝ} (hf :
   have hdivW : ∀ x : Sph d, divergence W x =
       f x * sphereDiv φ x + ⟪sphereGrad f x, φ x⟫_ℝ := by
     intro x
-    have hF := (hf.differentiableAt (coe_sph_ne_zero x)).hasFDerivAt
+    have hF := (hf.differentiableAt (ne_zero_of_mem_unit_sphere x)).hasFDerivAt
     have hφ' : HasFDerivAt φ (fderiv ℝ φ x) (radial (x : Amb d)) := by
       rw [radial_coe]
       exact (hφ1.differentiable one_ne_zero _).hasFDerivAt
@@ -120,7 +128,7 @@ theorem IsSphereC1.isSphereWeakGradient (hd : 1 ≤ d) {f : Sph d → ℝ} (hf :
         (innerSL ℝ (x : Amb d)).smulRight (fderiv ℝ φ x x) := by
       ext v : 1
       simp
-    rw [sphereDiv, sphereGrad, inner_gradient_eq]
+    rw [sphereDiv, sphereGrad, inner_gradient_left]
     simp only [divergence]
     rw [hW'.fderiv, ContinuousLinearMap.comp_sub, ContinuousLinearMap.comp_id, hc]
     simp only [ContinuousLinearMap.toLinearMap_add, ContinuousLinearMap.toLinearMap_smul,
@@ -189,21 +197,26 @@ theorem IsSphereWeakGradient.sphereGradEnergy_eq {f : Sph d → ℝ} {G : Sph d 
   filter_upwards [h.ae_eq h'] with x hx
   rw [hx]
 
-/-- If `f` has a weak gradient, then `[f]_{BV} = ∫ |∇f|`. -/
-theorem IsSphereWeakGradient.sphereTotalVar_eq {f : Sph d → ℝ} {G : Sph d → Amb d}
-    (h : IsSphereWeakGradient f G) :
-    sphereTotalVar f = ∫⁻ x, ‖G x‖ₑ ∂normSphereMeasure d := by
-  have hG := h.integrable_gradient
-  have hR : ∫⁻ x, ‖G x‖ₑ ∂normSphereMeasure d =
-      ENNReal.ofReal (∫ x, ‖G x‖ ∂normSphereMeasure d) :=
-    (ofReal_integral_norm_eq_lintegral_eNorm hG).symm
-  refine le_antisymm (iSup_le fun φ ↦ iSup_le fun hφ ↦ iSup_le fun ht ↦ iSup_le fun h1 ↦ ?_) ?_
-  · rw [h.integral_mul_sphereDiv φ hφ ht, hR]
-    refine ENNReal.ofReal_le_ofReal ?_
-    refine (neg_le_abs _).trans ?_
-    rw [← Real.norm_eq_abs]
-    refine norm_integral_le_of_norm_le hG.norm (Eventually.of_forall fun x ↦ ?_)
-    exact (norm_inner_le_norm _ _).trans (mul_le_of_le_one_right (norm_nonneg _) (h1 x))
+/-- `-∫ ⟨G, φ⟩ ≤ ∫ |G|` if `|φ| ≤ 1` on the sphere. -/
+private theorem ofReal_neg_integral_inner_le {G : Sph d → Amb d}
+    (hG : Integrable G (normSphereMeasure d)) {φ : Amb d → Amb d}
+    (h1 : ∀ x : Sph d, ‖φ x‖ ≤ 1) :
+    ENNReal.ofReal (-∫ x, ⟪G x, φ x⟫_ℝ ∂normSphereMeasure d) ≤
+      ∫⁻ x, ‖G x‖ₑ ∂normSphereMeasure d := by
+  refine (ENNReal.ofReal_le_ofReal ?_).trans_eq (ofReal_integral_norm_eq_lintegral_eNorm hG)
+  refine (neg_le_abs _).trans ?_
+  rw [← Real.norm_eq_abs]
+  refine norm_integral_le_of_norm_le hG.norm (Eventually.of_forall fun x ↦ ?_)
+  exact (norm_inner_le_norm _ _).trans (mul_le_of_le_one_right (norm_nonneg _) (h1 x))
+
+/-- Smooth tangent fields of norm at most `1` approximate `-G/|G|` for an integrable tangent field
+`G`. -/
+private theorem exists_tendsto_integral_inner_neg_norm {G : Sph d → Amb d}
+    (hG : Integrable G (normSphereMeasure d)) (ht : ∀ x : Sph d, ⟪G x, (x : Amb d)⟫_ℝ = 0) :
+    ∃ φ : ℕ → Amb d → Amb d, (∀ k, ContDiff ℝ ∞ (φ k)) ∧ (∀ k, IsTangent (φ k)) ∧
+      (∀ k (x : Sph d), ‖φ k x‖ ≤ 1) ∧
+      Tendsto (fun k ↦ ∫ x, ⟪G x, φ k x⟫_ℝ ∂normSphereMeasure d) atTop
+        (𝓝 (∫ x, -‖G x‖ ∂normSphereMeasure d)) := by
   set u : Sph d → Amb d := fun x ↦ -(‖G x‖⁻¹ • G x) with hu
   set μ : Measure (Amb d) := (normSphereMeasure d).map Subtype.val with hμ
   set U : Amb d → Amb d := Function.extend Subtype.val u 0
@@ -239,38 +252,46 @@ theorem IsSphereWeakGradient.sphereTotalVar_eq {f : Sph d → ℝ} {G : Sph d �
   have htan : ∀ k, IsTangent (φ k) := fun k ↦ isTangent_tangentPart _
   have hφ1 : ∀ k (x : Sph d), ‖φ k x‖ ≤ 1 := fun k x ↦
     (norm_tangentPart_le x).trans (norm_ballRetraction_le _)
-  have hlim : Tendsto (fun k ↦ ∫ x, ⟪G x, φ k x⟫_ℝ ∂normSphereMeasure d) atTop
-      (𝓝 (∫ x, -‖G x‖ ∂normSphereMeasure d)) := by
-    refine tendsto_integral_of_dominated_convergence (fun x ↦ ‖G x‖)
-      (fun k ↦ hG.aestronglyMeasurable.inner
-        ((hφs k).continuous.comp continuous_subtypeVal).aestronglyMeasurable) hG.norm
-      (fun k ↦ Eventually.of_forall fun x ↦ (norm_inner_le_norm _ _).trans
-        (mul_le_of_le_one_right (norm_nonneg _) (hφ1 k x))) ?_
-    filter_upwards [hae] with x hx
-    have hr : ballRetraction (u x) = u x := by
-      by_cases hGx : G x = 0
-      · simp [ballRetraction, hu, hGx]
-      have : ‖u x‖ = 1 := by
-        simp only [hu, norm_neg, norm_smul, norm_inv, norm_norm]
-        exact inv_mul_cancel₀ (norm_ne_zero_iff.2 hGx)
-      rw [ballRetraction, this]
-      norm_num
-    have hr' : Tendsto (fun k ↦ ballRetraction (g (ns k) x)) atTop (𝓝 (u x)) := by
-      rw [← hr, ← hUu x]
-      exact (contDiff_ballRetraction.continuous.tendsto _).comp hx
-    have hval : -‖G x‖ = ⟪G x, u x⟫_ℝ := by
-      rw [hu]
-      simp only [inner_neg_right, real_inner_smul_right, real_inner_self_eq_norm_sq]
-      by_cases hGx : G x = 0
-      · simp [hGx]
-      have : ‖G x‖ ≠ 0 := norm_ne_zero_iff.2 hGx
-      field_simp
-    rw [hval]
-    have : ∀ k, ⟪G x, φ k x⟫_ℝ = ⟪G x, ballRetraction (g (ns k) x)⟫_ℝ := fun k ↦
-      inner_tangentPart (h.inner_eq_zero x)
-    simp only [this]
-    exact tendsto_const_nhds.inner hr'
-  rw [hR]
+  refine ⟨φ, hφs, htan, hφ1, ?_⟩
+  refine tendsto_integral_of_dominated_convergence (fun x ↦ ‖G x‖)
+    (fun k ↦ hG.aestronglyMeasurable.inner
+      ((hφs k).continuous.comp continuous_subtypeVal).aestronglyMeasurable) hG.norm
+    (fun k ↦ Eventually.of_forall fun x ↦ (norm_inner_le_norm _ _).trans
+      (mul_le_of_le_one_right (norm_nonneg _) (hφ1 k x))) ?_
+  filter_upwards [hae] with x hx
+  have hr : ballRetraction (u x) = u x := by
+    by_cases hGx : G x = 0
+    · simp [ballRetraction, hu, hGx]
+    have : ‖u x‖ = 1 := by
+      simp only [hu, norm_neg, norm_smul, norm_inv, norm_norm]
+      exact inv_mul_cancel₀ (norm_ne_zero_iff.2 hGx)
+    rw [ballRetraction, this]
+    norm_num
+  have hr' : Tendsto (fun k ↦ ballRetraction (g (ns k) x)) atTop (𝓝 (u x)) := by
+    rw [← hr, ← hUu x]
+    exact (contDiff_ballRetraction.continuous.tendsto _).comp hx
+  have hval : -‖G x‖ = ⟪G x, u x⟫_ℝ := by
+    rw [hu]
+    simp only [inner_neg_right, real_inner_smul_right, real_inner_self_eq_norm_sq]
+    by_cases hGx : G x = 0
+    · simp [hGx]
+    have : ‖G x‖ ≠ 0 := norm_ne_zero_iff.2 hGx
+    field_simp
+  rw [hval]
+  have : ∀ k, ⟪G x, φ k x⟫_ℝ = ⟪G x, ballRetraction (g (ns k) x)⟫_ℝ := fun k ↦
+    inner_tangentPart (ht x)
+  simp only [this]
+  exact tendsto_const_nhds.inner hr'
+
+/-- If `f` has a weak gradient, then `[f]_{BV} = ∫ |∇f|`. -/
+theorem IsSphereWeakGradient.sphereTotalVar_eq {f : Sph d → ℝ} {G : Sph d → Amb d}
+    (h : IsSphereWeakGradient f G) :
+    sphereTotalVar f = ∫⁻ x, ‖G x‖ₑ ∂normSphereMeasure d := by
+  have hG := h.integrable_gradient
+  refine le_antisymm (iSup_le fun φ ↦ iSup_le fun hφ ↦ iSup_le fun ht ↦ iSup_le fun h1 ↦ ?_) ?_
+  · rw [h.integral_mul_sphereDiv φ hφ ht]
+    exact ofReal_neg_integral_inner_le hG h1
+  obtain ⟨φ, hφs, htan, hφ1, hlim⟩ := exists_tendsto_integral_inner_neg_norm hG h.inner_eq_zero
   have hlim' : Tendsto (fun k ↦ ENNReal.ofReal
       (∫ x, f x * sphereDiv (φ k) x ∂normSphereMeasure d)) atTop
       (𝓝 (ENNReal.ofReal (∫ x, ‖G x‖ ∂normSphereMeasure d))) := by
@@ -278,6 +299,7 @@ theorem IsSphereWeakGradient.sphereTotalVar_eq {f : Sph d → ℝ} {G : Sph d �
     have := hlim.neg
     rw [integral_neg, neg_neg] at this
     exact this.congr fun k ↦ (h.integral_mul_sphereDiv (φ k) (hφs k) (htan k)).symm
+  rw [← ofReal_integral_norm_eq_lintegral_eNorm hG]
   exact le_of_tendsto' hlim' fun k ↦
     le_iSup_of_le (φ k) <| le_iSup_of_le (hφs k) <| le_iSup_of_le (htan k) <|
       le_iSup_of_le (hφ1 k) le_rfl
@@ -295,7 +317,7 @@ theorem isSphereC1_sphereRegularize {f : Sph d → ℝ} (hf : Integrable f (norm
     have : q z₀ = (2 : ℝ) • (x₀ : Amb d) := by
       rw [two_smul]
     rw [this]
-    exact smul_ne_zero two_ne_zero (coe_sph_ne_zero x₀)
+    exact smul_ne_zero two_ne_zero (ne_zero_of_mem_unit_sphere x₀)
   have hqs : ContDiffAt ℝ 1 q z₀ := (contDiffAt_radial hz₀).add contDiffAt_const
   have hH := (contDiff_integral_rotBump n hkint).contDiffAt.comp z₀
     (contDiffAt_lineReflection hqs hq0)
@@ -316,7 +338,7 @@ theorem isSphereC1_sphereRegularize {f : Sph d → ℝ} (hf : Integrable f (norm
     refine Subtype.ext ?_
     change (Rz : Amb d →L[ℝ] Amb d) (radial z₀) = radial z
     rw [← hRc]
-    exact lineReflection_add (norm_coe_sph x) (norm_coe_sph x₀) hqz
+    exact lineReflection_add (norm_eq_of_mem_sphere x) (norm_eq_of_mem_sphere x₀) hqz
   rw [← integral_mul_left_eq_self _ Rz, Function.comp_apply, hRc]
   refine integral_congr_ae (Eventually.of_forall fun μ ↦ ?_)
   have h1 : (Rz * μ)⁻¹ • x = μ⁻¹ • x₀ := by
@@ -382,7 +404,7 @@ private theorem exists_measurable_isSphereWeakGradient {f : Sph d → ℝ} {G : 
   refine ⟨G₀, hm, hae, h.integrable, h.integrable_gradient.congr hae, fun x ↦ ?_,
     fun φ hφ ht ↦ ?_⟩
   · simp only [hG₀, inner_sub_left, real_inner_smul_left, real_inner_self_eq_norm_sq,
-      norm_coe_sph]
+      norm_eq_of_mem_sphere]
     ring
   · rw [h.integral_mul_sphereDiv φ hφ ht]
     congr 1
@@ -467,17 +489,15 @@ private theorem lintegral_eNorm_regGradient_rpow_le {G : Sph d → Amb d}
     (hGm : StronglyMeasurable G) (n : ℕ) {p : ℝ} (hp : 1 ≤ p) :
     ∫⁻ x, ‖regGradient G n x‖ₑ ^ p ∂normSphereMeasure d ≤
       ∫⁻ x, ‖G x‖ₑ ^ p ∂normSphereMeasure d := by
-  have hm := stronglyMeasurable_rot_apply hGm
   have hm' : Measurable fun q : Rot d × Sph d ↦ ‖G (q.1⁻¹ • q.2)‖ₑ ^ p :=
     (measurable_inv_smul_comp hGm.eNorm).pow_const p
   calc ∫⁻ x, ‖regGradient G n x‖ₑ ^ p ∂normSphereMeasure d
       ≤ ∫⁻ x, ∫⁻ ν, ‖G (ν⁻¹ • x)‖ₑ ^ p ∂rotLaw d n ∂normSphereMeasure d := by
         refine lintegral_mono fun x ↦ ?_
-        refine (eNorm_integral_rpow_le (hm.comp_measurable
-          (measurable_id.prodMk measurable_const)).aestronglyMeasurable hp).trans_eq ?_
+        refine (eNorm_integral_rpow_le _ hp).trans_eq ?_
         refine lintegral_congr fun ν ↦ ?_
         rw [← ofReal_norm, ← ofReal_norm]
-        simp only [Function.comp_apply, id_eq, LinearIsometryEquiv.norm_map]
+        simp only [LinearIsometryEquiv.norm_map]
     _ = ∫⁻ ν, ∫⁻ x, ‖G (ν⁻¹ • x)‖ₑ ^ p ∂normSphereMeasure d ∂rotLaw d n :=
         lintegral_lintegral_swap (hm'.comp measurable_swap).aemeasurable
     _ = ∫⁻ x, ‖G x‖ₑ ^ p ∂normSphereMeasure d := by
@@ -556,6 +576,37 @@ theorem lintegral_sphereGrad_sphereRegularize_le_sphereTotalVar (hd : 1 ≤ d) {
   rw [e]
   exact (ENNReal.ofReal_le_iff_le_toReal htop).1 hle
 
+/-- The product of an integrable function and the divergence of a smooth field is integrable. -/
+private theorem integrable_mul_sphereDiv {u : Sph d → ℝ} (hu : Integrable u (normSphereMeasure d))
+    {φ : Amb d → Amb d} (hφ : ContDiff ℝ ∞ φ) :
+    Integrable (fun x ↦ u x * sphereDiv φ x) (normSphereMeasure d) := by
+  have hDc := continuous_sphereDiv (d := d) (hφ.of_le (m := 1) (by exact_mod_cast le_top))
+  obtain ⟨C, hC⟩ := isCompact_univ.exists_bound_of_continuousOn hDc.continuousOn
+  exact hu.mul_bdd hDc.aestronglyMeasurable (Eventually.of_forall fun x ↦ hC x (mem_univ x))
+
+/-- The integrals against a divergence pass to the limit along the regularizations. -/
+private theorem tendsto_integral_sphereRegularize_mul_sphereDiv {f : Sph d → ℝ}
+    (hf : Integrable f (normSphereMeasure d)) {φ : Amb d → Amb d} (hφ : ContDiff ℝ ∞ φ) :
+    Tendsto (fun n ↦ ∫ x, sphereRegularize f n x * sphereDiv φ x ∂normSphereMeasure d)
+      atTop (𝓝 (∫ x, f x * sphereDiv φ x ∂normSphereMeasure d)) := by
+  have hDc := continuous_sphereDiv (d := d) (hφ.of_le (m := 1) (by exact_mod_cast le_top))
+  obtain ⟨C, hC⟩ := isCompact_univ.exists_bound_of_continuousOn hDc.continuousOn
+  refine tendsto_integral_of_L1 _ (integrable_mul_sphereDiv hf hφ).aestronglyMeasurable
+    (Eventually.of_forall fun n ↦ integrable_mul_sphereDiv
+      (integrable_sph (isSphereC1_sphereRegularize hf n).continuous) hφ) ?_
+  have h0 : Tendsto (fun n ↦ (∫⁻ x, ‖sphereRegularize f n x - f x‖ₑ ∂normSphereMeasure d) *
+      ENNReal.ofReal C) atTop (𝓝 0) := by
+    simpa using ENNReal.Tendsto.mul_const (tendsto_lintegral_sphereRegularize_sub hf)
+      (Or.inr ENNReal.ofReal_ne_top)
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds h0 (fun _ ↦ zero_le)
+    fun n ↦ ?_
+  rw [← lintegral_mul_const' _ _ ENNReal.ofReal_ne_top]
+  refine lintegral_mono fun x ↦ ?_
+  rw [← sub_mul, eNorm_mul]
+  gcongr
+  rw [← ofReal_norm]
+  exact ENNReal.ofReal_le_ofReal (hC x (mem_univ x))
+
 /-- Lower semicontinuity of the total variation. -/
 theorem sphereTotalVar_le_liminf_sphereRegularize (hd : 1 ≤ d) {f : Sph d → ℝ}
     (hf : Integrable f (normSphereMeasure d)) :
@@ -563,55 +614,22 @@ theorem sphereTotalVar_le_liminf_sphereRegularize (hd : 1 ≤ d) {f : Sph d → 
       liminf (fun n ↦ ∫⁻ x, ‖sphereGrad (sphereRegularize f n) x‖ₑ ∂normSphereMeasure d)
         atTop := by
   refine iSup_le fun φ ↦ iSup_le fun hφ ↦ iSup_le fun ht ↦ iSup_le fun h1 ↦ ?_
-  have hDc := continuous_sphereDiv (d := d) (hφ.of_le (m := 1) (by exact_mod_cast le_top))
-  obtain ⟨C, hC⟩ := isCompact_univ.exists_bound_of_continuousOn hDc.continuousOn
-  have hreg := fun n ↦ isSphereC1_sphereRegularize hf n
-  have hfn : ∀ n, Integrable (sphereRegularize f n) (normSphereMeasure d) := fun n ↦
-    integrable_sph (hreg n).continuous
-  have hmul : ∀ {u : Sph d → ℝ}, Integrable u (normSphereMeasure d) →
-      Integrable (fun x ↦ u x * sphereDiv φ x) (normSphereMeasure d) := fun hu ↦
-    hu.mul_bdd hDc.aestronglyMeasurable (Eventually.of_forall fun x ↦ hC x (mem_univ x))
-  have hlim : Tendsto (fun n ↦ ∫ x, sphereRegularize f n x * sphereDiv φ x ∂normSphereMeasure d)
-      atTop (𝓝 (∫ x, f x * sphereDiv φ x ∂normSphereMeasure d)) := by
-    refine tendsto_integral_of_L1 _ (hmul hf).aestronglyMeasurable
-      (Eventually.of_forall fun n ↦ hmul (hfn n)) ?_
-    have h0 : Tendsto (fun n ↦ (∫⁻ x, ‖sphereRegularize f n x - f x‖ₑ ∂normSphereMeasure d) *
-        ENNReal.ofReal C) atTop (𝓝 0) := by
-      simpa using ENNReal.Tendsto.mul_const (tendsto_lintegral_sphereRegularize_sub hf)
-        (Or.inr ENNReal.ofReal_ne_top)
-    refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds h0 (fun _ ↦ zero_le)
-      fun n ↦ ?_
-    rw [← lintegral_mul_const' _ _ ENNReal.ofReal_ne_top]
-    refine lintegral_mono fun x ↦ ?_
-    rw [← sub_mul, eNorm_mul]
-    gcongr
-    rw [← ofReal_norm]
-    exact ENNReal.ofReal_le_ofReal (hC x (mem_univ x))
-  refine le_of_eq_of_le (ENNReal.tendsto_ofReal hlim).liminf_eq.symm
+  refine le_of_eq_of_le (ENNReal.tendsto_ofReal
+    (tendsto_integral_sphereRegularize_mul_sphereDiv hf hφ)).liminf_eq.symm
     (liminf_le_liminf (Eventually.of_forall fun n ↦ ?_))
-  have hw := (hreg n).isSphereWeakGradient hd
+  have hw := (isSphereC1_sphereRegularize hf n).isSphereWeakGradient hd
   rw [hw.integral_mul_sphereDiv φ hφ ht]
-  have hi := hw.integrable_gradient
-  refine (ENNReal.ofReal_le_ofReal (?_ : _ ≤ ∫ x, ‖sphereGrad (sphereRegularize f n) x‖
-    ∂normSphereMeasure d)).trans_eq (ofReal_integral_norm_eq_lintegral_eNorm hi)
-  refine (neg_le_abs _).trans ?_
-  rw [← Real.norm_eq_abs]
-  refine norm_integral_le_of_norm_le hi.norm (Eventually.of_forall fun x ↦ ?_)
-  exact (norm_inner_le_norm _ _).trans (mul_le_of_le_one_right (norm_nonneg _) (h1 x))
+  exact ofReal_neg_integral_inner_le hw.integrable_gradient h1
 
-/-- Lower semicontinuity of the energy, for `p > 1`. -/
-theorem sphereGradEnergy_le_liminf_sphereRegularize (hd : 1 ≤ d) {f : Sph d → ℝ}
-    (hf : Integrable f (normSphereMeasure d)) {p : ℝ} (hp : 1 < p) :
-    sphereGradEnergy p f ≤
-      liminf (fun n ↦ ∫⁻ x, ‖sphereGrad (sphereRegularize f n) x‖ₑ ^ p ∂normSphereMeasure d)
-        atTop := by
+/-- Weak compactness: if the gradients of a subsequence of the regularizations are bounded in
+`L^p`, `p > 1`, then `f` has a weak gradient with the same bound. -/
+private theorem exists_isSphereWeakGradient_of_forall_le (hd : 1 ≤ d) {f : Sph d → ℝ}
+    (hf : Integrable f (normSphereMeasure d)) {p : ℝ} (hp : 1 < p) {ns : ℕ → ℕ}
+    (hns : StrictMono ns) {c : ℝ≥0∞} (hctop : c ≠ ⊤)
+    (hle : ∀ k, ∫⁻ x, ‖sphereGrad (sphereRegularize f (ns k)) x‖ₑ ^ p ∂normSphereMeasure d ≤ c) :
+    ∃ G, IsSphereWeakGradient f G ∧ ∫⁻ x, ‖G x‖ₑ ^ p ∂normSphereMeasure d ≤ c := by
   have hreg := fun n ↦ isSphereC1_sphereRegularize hf n
   have hw := fun n ↦ (hreg n).isSphereWeakGradient hd
-  refine le_of_forall_gt_imp_ge_of_dense fun c hc ↦ ?_
-  by_cases hctop : c = ⊤
-  · simp [hctop]
-  obtain ⟨ns, hns, hle⟩ := extraction_of_frequently_atTop (frequently_lt_of_liminf_lt
-    (h := hc))
   have hp0 : 0 < p := zero_lt_one.trans hp
   set u : ℕ → Sph d → Amb d := fun k ↦ sphereGrad (sphereRegularize f (ns k))
   set P : ℝ≥0∞ := ENNReal.ofReal p
@@ -631,12 +649,13 @@ theorem sphereGradEnergy_le_liminf_sphereRegularize (hd : 1 ≤ d) {f : Sph d �
     ENNReal.coe_toNNReal (ENNReal.rpow_ne_top_of_nonneg (by positivity) hctop)
   have hbound : ∀ k, eLpNorm (u k) P (normSphereMeasure d) ≤ C := fun k ↦ by
     rw [hnorm _ (hreg (ns k)).continuous_sphereGrad.aestronglyMeasurable, hCc]
-    exact ENNReal.rpow_le_rpow (hle k).le (by positivity)
+    exact ENNReal.rpow_le_rpow (hle k) (by positivity)
   obtain ⟨H, hHm, hHC, ψ, hψ, hlim⟩ :=
     MeasureTheory.Lp.exists_strictMono_tendsto_integral_inner_of_eLpNorm_le (p := P) (q := Q)
       (μ := normSphereMeasure d) ENNReal.ofReal_ne_top C hbound
   have hHi : Integrable H (normSphereMeasure d) :=
     hHm.integrable (ENNReal.one_le_ofReal.2 hp.le)
+  -- the weak limit of the tangent gradients, projected on the tangent spaces
   set G : Sph d → Amb d := fun x ↦ H x - ⟪H x, (x : Amb d)⟫_ℝ • (x : Amb d) with hG
   have hGH : ∀ x, ‖G x‖ ≤ ‖H x‖ := fun x ↦ by
     have := norm_tangentPart_le (u := fun _ ↦ H x) x
@@ -647,11 +666,10 @@ theorem sphereGradEnergy_le_liminf_sphereRegularize (hd : 1 ≤ d) {f : Sph d �
       (Eventually.of_forall hGH)
   have htan : ∀ x : Sph d, ⟪G x, (x : Amb d)⟫_ℝ = 0 := fun x ↦ by
     simp only [hG, inner_sub_left, real_inner_smul_left, real_inner_self_eq_norm_sq,
-      norm_coe_sph]
+      norm_eq_of_mem_sphere]
     ring
-  have hweak : IsSphereWeakGradient f G := by
-    refine ⟨hf, hGi, htan, fun φ hφ ht ↦ ?_⟩
-    have hφc : Continuous fun x : Sph d ↦ φ x := hφ.continuous.comp continuous_subtypeVal
+  refine ⟨G, ⟨hf, hGi, htan, fun φ hφ ht ↦ ?_⟩, ?_⟩
+  · have hφc : Continuous fun x : Sph d ↦ φ x := hφ.continuous.comp continuous_subtypeVal
     have hφm : MemLp (fun x : Sph d ↦ φ x) Q (normSphereMeasure d) :=
       hφc.memLp_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
     have hGHφ : ∫ x, ⟪G x, φ x⟫_ℝ ∂normSphereMeasure d =
@@ -669,45 +687,36 @@ theorem sphereGradEnergy_le_liminf_sphereRegularize (hd : 1 ≤ d) {f : Sph d �
         refine integral_congr_ae ?_
         filter_upwards [hφm.coeFn_toLp] with x hx
         rw [hx]
-      have := hlim (hφm.toLp _)
-      simpa only [key] using this
-    have hDc := continuous_sphereDiv (d := d) (hφ.of_le (m := 1) (by exact_mod_cast le_top))
-    obtain ⟨M, hM⟩ := isCompact_univ.exists_bound_of_continuousOn hDc.continuousOn
-    have hfn : ∀ n, Integrable (sphereRegularize f n) (normSphereMeasure d) := fun n ↦
-      integrable_sph (hreg n).continuous
-    have hmul : ∀ {v : Sph d → ℝ}, Integrable v (normSphereMeasure d) →
-        Integrable (fun x ↦ v x * sphereDiv φ x) (normSphereMeasure d) := fun hv ↦
-      hv.mul_bdd hDc.aestronglyMeasurable (Eventually.of_forall fun x ↦ hM x (mem_univ x))
-    have hlim2 : Tendsto (fun n ↦ ∫ x, sphereRegularize f n x * sphereDiv φ x
-        ∂normSphereMeasure d) atTop (𝓝 (∫ x, f x * sphereDiv φ x ∂normSphereMeasure d)) := by
-      refine tendsto_integral_of_L1 _ (hmul hf).aestronglyMeasurable
-        (Eventually.of_forall fun n ↦ hmul (hfn n)) ?_
-      have h0 : Tendsto (fun n ↦ (∫⁻ x, ‖sphereRegularize f n x - f x‖ₑ ∂normSphereMeasure d) *
-          ENNReal.ofReal M) atTop (𝓝 0) := by
-        simpa using ENNReal.Tendsto.mul_const (tendsto_lintegral_sphereRegularize_sub hf)
-          (Or.inr ENNReal.ofReal_ne_top)
-      refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds h0 (fun _ ↦ zero_le)
-        fun n ↦ ?_
-      rw [← lintegral_mul_const' _ _ ENNReal.ofReal_ne_top]
-      refine lintegral_mono fun x ↦ ?_
-      rw [← sub_mul, eNorm_mul]
-      gcongr
-      rw [← ofReal_norm]
-      exact ENNReal.ofReal_le_ofReal (hM x (mem_univ x))
-    have hlim3 := (hlim2.comp (hns.comp hψ).tendsto_atTop).neg
+      simpa only [key] using hlim (hφm.toLp _)
+    have hlim2 := ((tendsto_integral_sphereRegularize_mul_sphereDiv hf hφ).comp
+      (hns.comp hψ).tendsto_atTop).neg
     have heq : ∀ k, -∫ x, sphereRegularize f (ns (ψ k)) x * sphereDiv φ x ∂normSphereMeasure d =
         ∫ x, ⟪u (ψ k) x, φ x⟫_ℝ ∂normSphereMeasure d := fun k ↦ by
       rw [(hw (ns (ψ k))).integral_mul_sphereDiv φ hφ ht, neg_neg]
-    have := tendsto_nhds_unique (hlim3.congr heq) hlim1
-    rw [hGHφ, ← this, neg_neg]
-  refine (iInf₂_le G hweak).trans ?_
-  have h1 : ∫⁻ x, ‖G x‖ₑ ^ p ∂normSphereMeasure d ≤ ∫⁻ x, ‖H x‖ₑ ^ p ∂normSphereMeasure d := by
-    refine lintegral_mono fun x ↦ ENNReal.rpow_le_rpow ?_ hp0.le
-    rw [← ofReal_norm, ← ofReal_norm]
-    exact ENNReal.ofReal_le_ofReal (hGH x)
-  refine h1.trans ?_
-  rw [hnorm _ hHm.aestronglyMeasurable, hCc] at hHC
-  exact (ENNReal.rpow_le_rpow_iff (one_div_pos.2 hp0)).1 hHC
+    rw [hGHφ, ← tendsto_nhds_unique (hlim2.congr heq) hlim1, neg_neg]
+  · have h1 : ∫⁻ x, ‖G x‖ₑ ^ p ∂normSphereMeasure d ≤
+        ∫⁻ x, ‖H x‖ₑ ^ p ∂normSphereMeasure d := by
+      refine lintegral_mono fun x ↦ ENNReal.rpow_le_rpow ?_ hp0.le
+      rw [← ofReal_norm, ← ofReal_norm]
+      exact ENNReal.ofReal_le_ofReal (hGH x)
+    refine h1.trans ?_
+    rw [hnorm _ hHm.aestronglyMeasurable, hCc] at hHC
+    exact (ENNReal.rpow_le_rpow_iff (one_div_pos.2 hp0)).1 hHC
+
+/-- Lower semicontinuity of the energy, for `p > 1`. -/
+theorem sphereGradEnergy_le_liminf_sphereRegularize (hd : 1 ≤ d) {f : Sph d → ℝ}
+    (hf : Integrable f (normSphereMeasure d)) {p : ℝ} (hp : 1 < p) :
+    sphereGradEnergy p f ≤
+      liminf (fun n ↦ ∫⁻ x, ‖sphereGrad (sphereRegularize f n) x‖ₑ ^ p ∂normSphereMeasure d)
+        atTop := by
+  refine le_of_forall_gt_imp_ge_of_dense fun c hc ↦ ?_
+  by_cases hctop : c = ⊤
+  · simp [hctop]
+  obtain ⟨ns, hns, hle⟩ := extraction_of_frequently_atTop (frequently_lt_of_liminf_lt
+    (h := hc))
+  obtain ⟨G, hG, hGc⟩ :=
+    exists_isSphereWeakGradient_of_forall_le hd hf hp hns hctop fun k ↦ (hle k).le
+  exact (iInf₂_le G hG).trans hGc
 
 private theorem sphereInteraction_congr {f g : Sph d → ℝ} (h : f =ᵐ[normSphereMeasure d] g)
     {p : ℝ} {ϱ : ℝ → ℝ≥0∞} : sphereInteraction p ϱ f = sphereInteraction p ϱ g := by
@@ -735,11 +744,8 @@ theorem sphereInteraction_sphereRegularize_le {f : Sph d → ℝ}
       a / ENNReal.ofReal (geoDist x y) ^ p * ϱ (geoDist x y) = a * w x y := fun a x y ↦ by
     rw [hw, div_eq_mul_inv, mul_assoc]
   simp only [hrw]
-  have hgeo : Measurable fun q : Sph d × Sph d ↦ geoDist q.1 q.2 := by
-    have h : Continuous fun q : Sph d × Sph d ↦ geoDist q.1 q.2 :=
-      Real.continuous_arccos.comp ((continuous_subtypeVal.comp continuous_fst).inner
-        (continuous_subtypeVal.comp continuous_snd))
-    exact h.measurable
+  have hgeo : Measurable fun q : Sph d × Sph d ↦ geoDist q.1 q.2 :=
+    continuous_geoDist_prod.measurable
   have hwm : Measurable fun q : Sph d × Sph d ↦ w q.1 q.2 :=
     (hgeo.ennreal_ofReal.pow_const p).inv.mul (hϱ.comp hgeo)
   have hwinv : ∀ (ν : Rot d) (x y : Sph d), w (ν • x) (ν • y) = w x y := fun ν x y ↦ by
@@ -788,7 +794,7 @@ theorem sphereInteraction_sphereRegularize_le {f : Sph d → ℝ}
         simp only [hF]
         rw [lintegral_mul_const _ hm, e]
         gcongr
-        exact eNorm_integral_rpow_le ((hi _).sub (hi _)).aestronglyMeasurable hp
+        exact eNorm_integral_rpow_le _ hp
     _ = ∫⁻ ν, ∫⁻ q, F ν q ∂(normSphereMeasure d).prod (normSphereMeasure d) ∂rotLaw d n :=
         lintegral_lintegral_swap (hFm.comp measurable_swap).aemeasurable
     _ = ∫⁻ q, ‖g q.1 - g q.2‖ₑ ^ p * w q.1 q.2
@@ -817,11 +823,8 @@ theorem sphereInteraction_le_of_sphereRegularize {f : Sph d → ℝ}
     rfl
   obtain ⟨ns, -, hae⟩ :=
     (tendstoInMeasure_of_tendsto_eLpNorm one_ne_zero h1).exists_seq_tendsto_ae
-  have hgeo : Measurable fun q : Sph d × Sph d ↦ geoDist q.1 q.2 := by
-    have h : Continuous fun q : Sph d × Sph d ↦ geoDist q.1 q.2 :=
-      Real.continuous_arccos.comp ((continuous_subtypeVal.comp continuous_fst).inner
-        (continuous_subtypeVal.comp continuous_snd))
-    exact h.measurable
+  have hgeo : Measurable fun q : Sph d × Sph d ↦ geoDist q.1 q.2 :=
+    continuous_geoDist_prod.measurable
   set I : ℕ → Sph d → Sph d → ℝ≥0∞ := fun k x y ↦
     ‖sphereRegularize g (ns k) x - sphereRegularize g (ns k) y‖ₑ ^ p /
       ENNReal.ofReal (geoDist x y) ^ p * ϱ (geoDist x y) with hI

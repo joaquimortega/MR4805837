@@ -6,16 +6,16 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import LinearStatistics.SphereCalculus
+import TauCeti.MeasureTheory.Function.Lp.LIntegralRpow
 
 /-!
 # Norm representations on the sphere
 
-Proposition 2.15 and Theorem 2.4 of the paper.
-
-## Implementation notes
-
-* SIMPLIFICATION: the lower bound for `C¹` functions uses the uniform continuity of the derivative
-  along the geodesics, `(g, t) ↦ ⟨∇f(gγ(t)), gγ'(t)⟩` on `O(d+1)` near `t = 0`.
+Proposition 2.15 (`sphereInteraction_le`, `sphereInteraction_one_le`) and Theorem 2.4
+(`tendsto_sphereInteraction`, `tendsto_sphereInteraction_one`) of the paper. The interaction is an
+average over random geodesics. The upper bound follows from Jensen's inequality for `C¹` functions
+and the regularization; the lower bound for `C¹` functions from the uniform continuity of
+`(g, t) ↦ ⟨∇f(gγ(t)), gγ'(t)⟩` on `O(d+1)` near `t = 0` (see item 2.4 of `NOTEBOOK.md`).
 -/
 
 @[expose] public noncomputable section
@@ -34,11 +34,6 @@ def sphereMass (d : ℕ) (ϱ : ℝ → ℝ≥0∞) : ℝ≥0∞ :=
 
 /-! ### The average along the geodesics -/
 
-private theorem continuous_circlePoint_normRep (hd : 1 ≤ d) : Continuous (circlePoint d) := by
-  refine continuous_induced_rng.2 ?_
-  simp only [Function.comp_def, coe_circlePoint hd]
-  fun_prop
-
 /-- The derivative of `t ↦ f (g γ(t))`. -/
 private def geodesicDeriv (f : Sph d → ℝ) (g : Rot d) (t : ℝ) : ℝ :=
   ⟪sphereGrad f (g • circlePoint d t), (g : Amb d →L[ℝ] Amb d) (circleTangent d t)⟫_ℝ
@@ -47,7 +42,7 @@ private theorem continuous_geodesicDeriv (hd : 1 ≤ d) {f : Sph d → ℝ} (hf 
     Continuous fun q : Rot d × ℝ ↦ geodesicDeriv f q.1 q.2 := by
   have h1 : Continuous fun q : Rot d × ℝ ↦ q.1 • circlePoint d q.2 :=
     continuous_smul.comp (continuous_fst.prodMk
-      ((continuous_circlePoint_normRep hd).comp continuous_snd))
+      ((continuous_circlePoint hd).comp continuous_snd))
   have h2 : Continuous fun q : Rot d × ℝ ↦ (q.1 : Amb d →L[ℝ] Amb d) (circleTangent d q.2) := by
     have hc : Continuous (circleTangent d) := by
       unfold circleTangent
@@ -72,7 +67,7 @@ private theorem sphereInteraction_eq_haarRot (hd : 1 ≤ d) {f : Sph d → ℝ} 
           ((∫⁻ g, ‖f (g • circlePoint d 0) - f (g • circlePoint d r)‖ₑ ^ p ∂haarRot d) *
             (ENNReal.ofReal r ^ p)⁻¹ * ϱ r) := by
   have hgeo : Measurable fun q : Sph d × Sph d ↦ geoDist q.1 q.2 :=
-    (Real.continuous_arccos.comp (by fun_prop)).measurable
+    continuous_geoDist_prod.measurable
   have hF : Measurable (Function.uncurry fun x y : Sph d ↦
       ‖f x - f y‖ₑ ^ p / ENNReal.ofReal (geoDist x y) ^ p * ϱ (geoDist x y)) :=
     ((((hf.comp continuous_fst).sub (hf.comp continuous_snd)).measurable.eNorm.pow_const p).div
@@ -110,8 +105,6 @@ private theorem lintegral_haarRot_sub_rpow_le (hd : 1 ≤ d) {f : Sph d → ℝ}
   -- Jensen for a fixed rotation
   have hJ (g : Rot d) : ‖f (g • circlePoint d 0) - f (g • circlePoint d r)‖ₑ ^ p ≤
       R ^ p * R⁻¹ * ∫⁻ t in Ioc 0 r, ‖geodesicDeriv f g t‖ₑ ^ p := by
-    have hm : Measurable fun t ↦ ‖geodesicDeriv f g t‖ₑ :=
-      ((continuous_geodesicDeriv hd hf).comp (Continuous.prodMk_right g)).measurable.eNorm
     have h1 : ‖f (g • circlePoint d 0) - f (g • circlePoint d r)‖ₑ ≤
         R * ∫⁻ t, ‖geodesicDeriv f g t‖ₑ ∂κ := by
       rw [eNorm_sub_rev, ← integral_geodesicDeriv hd hf, intervalIntegral.integral_of_le hr.le]
@@ -121,7 +114,8 @@ private theorem lintegral_haarRot_sub_rpow_le (hd : 1 ≤ d) {f : Sph d → ℝ}
     refine (ENNReal.rpow_le_rpow h1 (zero_le_one.trans hp)).trans ?_
     rw [ENNReal.mul_rpow_of_nonneg _ _ (zero_le_one.trans hp), mul_assoc]
     gcongr
-    refine (rpow_lintegral_le hm.aemeasurable hp).trans_eq ?_
+    refine (TauCeti.rpow_lintegral_le_measure_univ_rpow_mul hp).trans_eq ?_
+    rw [measure_univ, ENNReal.one_rpow, one_mul]
     simp only [κ, lintegral_smul_measure, smul_eq_mul]
   -- the average over the rotations does not depend on the time
   have hflow (t : ℝ) : ∫⁻ g, ‖geodesicDeriv f g t‖ₑ ^ p ∂haarRot d =
@@ -233,7 +227,7 @@ private theorem setLIntegral_cap_eq (hd : 1 ≤ d) (y : Sph d) {ϱ : ℝ → ℝ
       ENNReal.ofReal (sphereArea (d - 1) / sphereArea d) *
         ∫⁻ r in Ioo 0 δ, ϱ r * ENNReal.ofReal (Real.sin r ^ (d - 1)) := by
   have hgeo : Measurable fun x : Sph d ↦ geoDist x y :=
-    (Real.continuous_arccos.comp (by fun_prop)).measurable
+    (continuous_geoDist_prod.comp (Continuous.prodMk_left y)).measurable
   have hS : MeasurableSet {x : Sph d | δ ≤ geoDist x y} := hgeo measurableSet_Ici
   have h1 : ∫⁻ x in {x | δ ≤ geoDist x y}ᶜ, ϱ (geoDist x y) ∂normSphereMeasure d =
       ∫⁻ x, (Iio δ).indicator ϱ (geoDist x y) ∂normSphereMeasure d := by
@@ -254,7 +248,7 @@ private theorem tendsto_cap_mass (hd : 1 ≤ d) {ι : Type*} {l : Filter ι} {ϱ
       ∫⁻ r in Ioo 0 δ, ϱ i r * ENNReal.ofReal (Real.sin r ^ (d - 1))) l (𝓝 1) := by
   set y := circlePoint d 0
   have hgeo : Measurable fun x : Sph d ↦ geoDist x y :=
-    (Real.continuous_arccos.comp (by fun_prop)).measurable
+    (continuous_geoDist_prod.comp (Continuous.prodMk_left y)).measurable
   have hS : MeasurableSet {x : Sph d | δ ≤ geoDist x y} := hgeo measurableSet_Ici
   have h0 := hϱ.tendsto_compl_cap y δ hδ
   have h := ENNReal.Tendsto.sub (hϱ.tendsto_lintegral y) h0 (Or.inl ENNReal.one_ne_top)
@@ -334,16 +328,8 @@ private theorem tendsto_sphereInteraction_aux (hd : 1 ≤ d) {f : Sph d → ℝ}
       (𝓝 (ENNReal.ofReal (bbmConst d p) * E)) := by
   rcases l.eq_or_neBot with rfl | _
   · exact tendsto_bot
-  set K := ENNReal.ofReal (bbmConst d p) with hK
-  have hK0 : K ≠ 0 := by
-    have h1 : (0 : ℝ) < d := by exact_mod_cast hd
-    have := Real.Gamma_pos_of_pos (show (0 : ℝ) < d / 2 by positivity)
-    have := Real.Gamma_pos_of_pos (show (0 : ℝ) < (p + 1) / 2 by linarith)
-    have := Real.Gamma_pos_of_pos (show (0 : ℝ) < (d + p) / 2 by linarith)
-    have h5 : 0 < bbmConst d p := by
-      unfold bbmConst
-      positivity
-    simpa [hK] using h5
+  set K := ENNReal.ofReal (bbmConst d p)
+  have hK0 : K ≠ 0 := (ENNReal.ofReal_pos.2 (bbmConst_pos hd (zero_lt_one.trans_le hp))).ne'
   have hKt : K ≠ ⊤ := ENNReal.ofReal_ne_top
   have hmass : Tendsto (fun i ↦ sphereMass d (ϱ i)) l (𝓝 1) :=
     (hϱ.tendsto_lintegral (circlePoint d 0)).congr fun i ↦

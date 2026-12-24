@@ -6,20 +6,24 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import LinearStatistics.SphereBoundary.PullBack
+import HarmonicEnsemble.Zonal
+import TauCeti.Analysis.BoundedVariation.Slicing.Criterion
 
 /-!
 # Perimeter and the measure theoretic boundary on the sphere
 
 The theorem of De Giorgi and Federer on `𝕊^d`, `d ≥ 2`, from the one of `ℝ^d` by the stereographic
-projection, which is conformal.
+projection, which is conformal (see item 2.5 of `NOTEBOOK.md`).
 
 ## Implementation notes
 
-* The definitions `invStereo` and `confFactor` are in `SphereBoundary/Stereo.lean`.
+* The definitions `invStereo` and `confFactor`, the change of the measures and the invariance of
+  the measure theoretic boundary are in `SphereBoundary/Stereo.lean`, the pull back of vector
+  fields in `SphereBoundary/PullBack.lean`.
 * The formulas are explicit: `Y = λ^{d-1} (Φ' - Φ₀ z)` replaces `λ^d (Dφ)^{-1} Φ`.
 * The identity `div Y = λ^d (div Φ) ∘ φ` is proved by testing against compactly supported smooth
   functions, with the integration by parts of `SphereCalculus`.
-* SIMPLIFICATION: in the cut-off of `Y` no estimate of the integral on the annulus is needed: the
+* In the cut-off of `Y` no estimate of the integral on the annulus is needed: the
   error term is dominated by `C (1 + |z|²)^{-(2d-1)/2}`, integrable as `d ≥ 2`, and tends to zero
   at every point.
 -/
@@ -32,30 +36,6 @@ open scoped ENNReal NNReal ContDiff InnerProductSpace
 namespace LinearStatistics
 
 variable {d : ℕ}
-
-/-- `|φ(z) - φ(w)|² = λ(z) λ(w) |z - w|²` for the inverse `φ` of the stereographic projection. -/
-theorem dist_invStereo_sq (z w : EuclideanSpace ℝ (Fin d)) :
-    dist (invStereo d z) (invStereo d w) ^ 2 = confFactor z * confFactor w * dist z w ^ 2 :=
-  dist_invStereo_sq_aux z w
-
-/-- The change of the Hausdorff measure under the stereographic projection. -/
-theorem euclideanHausdorffMeasure_image_invStereo (k : ℕ) (B : Set (EuclideanSpace ℝ (Fin d))) :
-    μHE[k] (invStereo d '' B) = ∫⁻ z in B, ENNReal.ofReal (confFactor z ^ k) ∂μHE[k] :=
-  euclideanHausdorffMeasure_image_invStereo_aux k B
-
-/-- The image of the surface measure: `∫ F dσ = ω_d⁻¹ ∫ F(φ(z)) λ(z)^d dz`. -/
-theorem lintegral_comp_invStereo (hd : 1 ≤ d) {F : Sph d → ℝ≥0∞} (hF : Measurable F) :
-    ∫⁻ x, F x ∂normSphereMeasure d =
-      ENNReal.ofReal (sphereArea d)⁻¹ * ∫⁻ z : EuclideanSpace ℝ (Fin d),
-        F (invStereo d z) * ENNReal.ofReal (confFactor z ^ d) :=
-  lintegral_comp_invStereo_aux hd hF
-
-/-- The measure theoretic boundary is preserved by the stereographic projection. -/
-theorem preimage_essentialBoundary_invStereo (hd : 1 ≤ d) {A : Set (Sph d)}
-    (hA : MeasurableSet A) :
-    invStereo d ⁻¹' TauCeti.essentialBoundary (normSphereMeasure d) A =
-      TauCeti.essentialBoundary volume (invStereo d ⁻¹' A) :=
-  preimage_essentialBoundary_invStereo_aux hd hA
 
 /-- The perimeter on the sphere is a weighted perimeter in `ℝ^d`. -/
 theorem spherePerimeter_eq_weightedPerimeter (hd : 2 ≤ d) {A : Set (Sph d)}
@@ -76,10 +56,7 @@ theorem spherePerimeter_eq_weightedPerimeter (hd : 2 ≤ d) {A : Set (Sph d)}
   have hum : AEStronglyMeasurable u := (aestronglyMeasurable_const (b := (1 : ℝ))).indicator hBm
   have hu1 (z : EuclideanSpace ℝ (Fin d)) : ‖u z‖ ≤ 1 :=
     (norm_indicator_le_norm_self _ _).trans_eq norm_one
-  have hpos : 0 ≤ (sphereArea d)⁻¹ := by
-    unfold sphereArea
-    have := Real.Gamma_pos_of_pos (show (0 : ℝ) < ((d : ℝ) + 1) / 2 by positivity)
-    positivity
+  have hpos : 0 ≤ (sphereArea d)⁻¹ := inv_nonneg.2 (HarmonicEnsemble.sphereArea_pos d).le
   have key {Φ : Amb d → Amb d} (hΦ : ContDiff ℝ ∞ Φ) (ht : IsTangent Φ) :
       ENNReal.ofReal (∫ x, A.indicator 1 x * sphereDiv Φ x ∂normSphereMeasure d) =
         ENNReal.ofReal (sphereArea d)⁻¹ *
@@ -88,7 +65,7 @@ theorem spherePerimeter_eq_weightedPerimeter (hd : 2 ≤ d) {A : Set (Sph d)}
     congr 2
     refine integral_congr_ae (Eventually.of_forall fun z ↦ ?_)
     have h : u z = A.indicator 1 (invStereo d z) := rfl
-    simp only [divergence_pullField hd hΦ ht, h]
+    simp only [divergence_pullField hd1 hΦ ht, h]
     ring
   rw [TauCeti.weightedPerimeter_def]
   change sphereTotalVar (A.indicator 1) = _ * TauCeti.weightedVariation W ⊤ u
@@ -112,6 +89,27 @@ theorem spherePerimeter_eq_weightedPerimeter (hd : 2 ≤ d) {A : Set (Sph d)}
     rw [h, ← key hΦ ht]
     exact le_iSup_of_le Φ (le_iSup_of_le hΦ (le_iSup_of_le ht (le_iSup_of_le h1 le_rfl)))
 
+/-- A set of finite measure for `λ^k dμ` has finite `μ` measure on compact sets. -/
+private theorem measure_inter_ne_top_of_setLIntegral_confFactor_pow_ne_top
+    (μ : Measure (EuclideanSpace ℝ (Fin d))) (k : ℕ) {S L : Set (EuclideanSpace ℝ (Fin d))}
+    (hL : IsCompact L) (h : ∫⁻ z in S, ENNReal.ofReal (confFactor z ^ k) ∂μ ≠ ⊤) :
+    μ (S ∩ L) ≠ ⊤ := by
+  obtain ⟨m, hm0, hm⟩ : ∃ m > 0, ∀ z ∈ L, m ≤ confFactor z := by
+    rcases L.eq_empty_or_nonempty with rfl | hne
+    · exact ⟨1, one_pos, by simp⟩
+    obtain ⟨z₀, _, hz₀⟩ := hL.exists_isMinOn hne continuous_confFactor.continuousOn
+    exact ⟨_, confFactor_pos z₀, fun z hz ↦ hz₀ hz⟩
+  have hle : ENNReal.ofReal (m ^ k) * μ (S ∩ L) ≤
+      ∫⁻ z in S, ENNReal.ofReal (confFactor z ^ k) ∂μ := by
+    rw [← setLIntegral_const]
+    refine (setLIntegral_mono
+      (continuous_confFactor.pow _).measurable.ennreal_ofReal fun z hz ↦
+        ENNReal.ofReal_le_ofReal ?_).trans (lintegral_mono_set inter_subset_left)
+    exact pow_le_pow_left₀ hm0.le (hm z hz.2) _
+  intro htop
+  rw [htop, ENNReal.mul_top (ENNReal.ofReal_pos.2 (pow_pos hm0 _)).ne'] at hle
+  exact h (top_le_iff.1 hle)
+
 /-- **De Giorgi and Federer** on the sphere, `d ≥ 2`: `[χ_A]_{BV(𝕊^d)} = H^{d-1}(∂_* A) / ω_d`. The
 factor `1/ω_d` is there because the total variation is defined with the normalized measure. -/
 theorem spherePerimeter_eq_euclideanHausdorffMeasure (hd : 2 ≤ d) {A : Set (Sph d)}
@@ -127,32 +125,12 @@ theorem spherePerimeter_eq_euclideanHausdorffMeasure (hd : 2 ≤ d) {A : Set (Sp
   have hBm : MeasurableSet B := hA.preimage continuous_invStereo.measurable
   set E := TauCeti.essentialBoundary (normSphereMeasure d) A
   have hpre : invStereo d ⁻¹' E = TauCeti.essentialBoundary volume B :=
-    preimage_essentialBoundary_invStereo_aux hd1 hA
-  -- the south pole is negligible
+    preimage_essentialBoundary_invStereo hd1 hA
   have hmeas : μHE[d - 1] E =
       ∫⁻ z in TauCeti.essentialBoundary volume B, ENNReal.ofReal (confFactor z ^ (d - 1))
         ∂μHE[d - 1] := by
-    rw [← hpre, ← euclideanHausdorffMeasure_image_invStereo_aux, image_preimage_eq_inter_range]
-    set S : Sph d := ⟨-EuclideanSpace.single 0 1, by simp⟩ with hS
-    have hr : ({S}ᶜ : Set (Sph d)) ⊆ range (invStereo d) := by
-      intro x hx
-      have hn := norm_sq_eq_zero_add_tail (x : Amb d)
-      rw [norm_eq_of_mem_sphere x] at hn
-      refine ⟨stereoProj d x, invStereo_stereoProj fun h0 ↦ hx (Subtype.ext ?_)⟩
-      have hx0 : (x : Amb d) 0 = -1 := by linarith
-      rw [hx0] at hn
-      have ht : tailCLM d (x : Amb d) = 0 := by
-        rw [← norm_eq_zero, ← sq_eq_zero_iff]; linarith
-      ext i
-      cases i using Fin.cases with
-      | zero => simp [hS, hx0]
-      | succ i =>
-        have := congrArg (fun v : EuclideanSpace ℝ (Fin d) ↦ v i) ht
-        simpa [hS, tailCLM_apply] using this
-    refine (measure_inter_conull (measure_mono_null (compl_subset_comm.1 hr) ?_)).symm
-    have : NullSingletonClass (μH[((d - 1 : ℕ) : ℝ)] : Measure (Sph d)) :=
-      Measure.nullSingletonClass_hausdorff _ (by exact_mod_cast (by omega : 0 < d - 1))
-    rw [Measure.euclideanHausdorffMeasure_def, _root_.smul_apply, measure_singleton, smul_zero]
+    rw [← hpre, ← euclideanHausdorffMeasure_image_invStereo, image_preimage_eq_inter_range,
+      euclideanHausdorffMeasure_inter_range_invStereo (by omega : 0 < d - 1)]
   have hmain : (∀ K : Set (EuclideanSpace ℝ (Fin d)), IsCompact K →
       K ⊆ (⊤ : TopologicalSpace.Opens (EuclideanSpace ℝ (Fin d))) →
       ∃ U : TopologicalSpace.Opens (EuclideanSpace ℝ (Fin d)),
@@ -181,21 +159,7 @@ theorem spherePerimeter_eq_euclideanHausdorffMeasure (hd : 2 ≤ d) {A : Set (Sp
         (TauCeti.essentialBoundary volume B ∩ L) ≠ (⊤ : ℝ≥0∞) := by
     intro L hL _
     rw [finrank_euclideanSpace_fin]
-    obtain ⟨m, hm0, hm⟩ : ∃ m > 0, ∀ z ∈ L, m ≤ confFactor z := by
-      rcases L.eq_empty_or_nonempty with rfl | hne
-      · exact ⟨1, one_pos, by simp⟩
-      obtain ⟨z₀, _, hz₀⟩ := hL.exists_isMinOn hne continuous_confFactor.continuousOn
-      exact ⟨_, confFactor_pos z₀, fun z hz ↦ hz₀ hz⟩
-    have h : ENNReal.ofReal (m ^ (d - 1)) *
-        μHE[d - 1] (TauCeti.essentialBoundary volume B ∩ L) ≤ μHE[d - 1] E := by
-      rw [hmeas, ← setLIntegral_const]
-      refine (setLIntegral_mono
-        (continuous_confFactor.pow _).measurable.ennreal_ofReal fun z hz ↦
-          ENNReal.ofReal_le_ofReal ?_).trans (lintegral_mono_set inter_subset_left)
-      exact pow_le_pow_left₀ hm0.le (hm z hz.2) _
-    intro htop
-    rw [htop, ENNReal.mul_top (ENNReal.ofReal_pos.2 (pow_pos hm0 _)).ne'] at h
-    exact hH (top_le_iff.1 h)
+    exact measure_inter_ne_top_of_setLIntegral_confFactor_pow_ne_top _ _ hL (hmeas ▸ hH)
   simpa only [TauCeti.perimeter_def] using
     TauCeti.exists_perimeter_ne_top_of_euclideanHausdorffMeasure_essentialBoundary_inter_ne_top
       hBm.nullMeasurableSet hcrit hK hKtop

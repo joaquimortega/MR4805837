@@ -49,3 +49,14 @@ left inclusion with no compactness; the right one is continuity of `λ`. Density
 `TauCeti.exists_perimeter_ne_top_of_euclideanHausdorffMeasure_essentialBoundary_inter_ne_top`; its hypothesis is
 exactly "finite on compact sets". Its conclusion is about `perimeter`: rewrite with `TauCeti.perimeter_def` to get
 the `totalVariationOn` form. If both sides are infinite: `ofReal(ω_d⁻¹) * ∞ = ∞`.
+
+## Implementation notes
+* The module is split into `SphereBoundary/Stereo` (the chart `φ`, measures, measure theoretic
+  boundary), `SphereBoundary/PullBack` (the field `Y`) and `SphereBoundary`.
+* The formulas are those of (b): `Y = λ^{d-1}(Φ' - Φ₀ z)`. The identity `div Y = λ^d (div Φ) ∘ φ`
+  (`divergence_pullField`) holds for `d ≥ 1`; only the cut-off needs `d ≥ 2`.
+* Cut-off: the error term is bounded by `C (1+|z|²)^{-(2d-1)/2}`, integrable for `d ≥ 2`, and it
+  vanishes near every point for large `R`; dominated convergence replaces the estimate on the annulus.
+* The null set of the south pole is `euclideanHausdorffMeasure_inter_range_invStereo`.
+* Names: the theorems of `Stereo` no longer have the suffix `_aux`; the wrappers in
+  `SphereBoundary` are gone.

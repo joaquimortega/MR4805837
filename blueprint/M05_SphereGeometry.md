@@ -11,3 +11,8 @@
 * `le_liminf_lintegral_haarRot_inner`: the integrand increases to `|⟨…⟩|^p` as `η↓0`: Fatou along sequences, or monotone convergence, and the previous lemma.
 **Recipes for `Rot d`.** `by fun_prop` proves `Continuous fun g : Rot d ↦ g • x`; `(continuous_id.smul continuous_const)` times out. `continuous_smul` for the pair; `rfl` for `↑(g • x)=(g : _ →L[ℝ] _) x`; `mul_smul`. `haveI := TauCeti.isMulRightInvariant_haarProb (Rot d)`, `haveI := TauCeti.isInvInvariant_haarProb (Rot d)`, then `lintegral_mul_right_eq_self`, `lintegral_inv_eq_self`. `uniformSphereMeasure` is not exposed: `uniformSphereMeasure_def`. The vendored `lintegral_geoDist` has `geoDist z x`: rewrite with `geoDist_comm`.
 * `map_geoDist_absolutelyContinuous`: `lintegral_comp_geoDist` with `F=1_T`.
+
+## Implementation notes
+* The proofs follow the document. In (R2) the case `u = v` needs no separate treatment.
+* `coe_circlePoint`, `continuous_circlePoint` and `continuous_geoDist_prod` are public in
+  `SphereGeometry`; the modules above use them.
