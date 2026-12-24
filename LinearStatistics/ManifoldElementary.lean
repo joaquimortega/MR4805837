@@ -19,7 +19,8 @@ import TauCeti.MeasureTheory.Constructions.BorelSpace.Basic
 `LinearStatistics.Discrepancy` uses the Riemannian volume and the Laplace–Beltrami operator of Tau
 Ceti, and `LinearStatistics.QuadraticForms` a measure space with midpoints. Here the results for
 manifolds are stated with the definitions of `LinearStatistics.ManifoldDefs`, which use only
-Mathlib: `ae_tendsto_ballDiscrepancy` is Proposition 2.1 and `exists_lintegral_mul_kernel_le_riemannian` is Proposition 2.14.
+Mathlib: `ae_tendsto_ballDiscrepancy` is Proposition 2.1 and
+`exists_lintegral_mul_kernel_le_riemannian` is Proposition 2.14.
 
 The first two sections, which compare the definitions, are adapted from the modules `Manifold`,
 `ManifoldBasic`, `Eigenbasis` and `KernelEstimate` of the formalization of MR4224354.
@@ -75,7 +76,7 @@ variable {d : ℕ} {M : Type*} [MetricSpace M] [MeasurableSpace M] [BorelSpace M
 
 /-- The integral with respect to the Haar measure of a basis does not depend on the instance of the
 Borel σ-algebra. -/
-theorem setLIntegral_addHaar_congr {V ι : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V]
+private lemma setLIntegral_addHaar_congr {V ι : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V]
     [Fintype ι] (b : Module.Basis ι ℝ V) (s : Set V) (f : V → ℝ≥0∞)
     (ms₁ ms₂ : MeasurableSpace V) (hb₁ : @BorelSpace V _ ms₁) (hb₂ : @BorelSpace V _ ms₂) :
     ∫⁻ v in s, f v ∂(@Module.Basis.addHaar _ _ _ _ _ ms₁ hb₁ b) =
@@ -143,7 +144,7 @@ end Volume
 section Eigenbasis
 
 /-- The scalar product in `L²` of the classes of two real functions. -/
-theorem inner_toLp_eq_integral_mul {X : Type*} [MeasurableSpace X] {μ : Measure X}
+private lemma inner_toLp_eq_integral_mul {X : Type*} [MeasurableSpace X] {μ : Measure X}
     {u g : X → ℝ} (hu : MemLp u 2 μ) (hg : MemLp g 2 μ) :
     inner ℝ (hu.toLp u) (hg.toLp g) = ∫ x, g x * u x ∂μ := by
   rw [L2.inner_def]
