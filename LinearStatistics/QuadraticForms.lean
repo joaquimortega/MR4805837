@@ -7,21 +7,18 @@ module
 
 public import LinearStatistics.SphereGeometry
 import AnalysisToolkit.Sphere.Euclidean.Caps
-public import TauCeti.Geometry.Manifold.Riemannian.Geodesic.MetricSegment
-public import TauCeti.Geometry.Manifold.Riemannian.VolumeDensity.Volume
 
 /-!
 # Quadratic forms and the Gagliardo seminorm
 
 Proposition 2.14 of M. Levi, J. Marzo and J. Ortega-Cerdà, *Linear statistics of determinantal
 point processes and norm representations*: the lemma of Silvestre on a space with midpoints and
-balls of volume at least `c r^m`, and its corollaries for complete Riemannian manifolds and for the
-sphere.
+balls of volume at least `c r^m`, and its corollary for the sphere. The case of complete Riemannian
+manifolds is in `LinearStatistics.ManifoldElementary`.
 
 ## Main results
 
 * `exists_lintegral_mul_kernel_le`: the estimate on a metric measure space with midpoints.
-* `exists_lintegral_mul_kernel_le_manifold`: complete Riemannian manifolds.
 * `exists_sphereGagliardoHalf_equiv`: on `𝕊^d` the kernel of Theorem 2.2 gives a seminorm
   equivalent to `[g]_{1/2}`.
 
@@ -33,13 +30,9 @@ item 3.2 of `NOTEBOOK.md`).
 @[expose] public noncomputable section
 
 open MeasureTheory Set Filter Topology AnalysisToolkit
-open scoped ENNReal NNReal ContDiff Manifold
-open Module Bundle
+open scoped ENNReal NNReal
 
 namespace LinearStatistics
-
-attribute [local instance]
-  IsContMDiffRiemannianBundle.toIsContinuousRiemannianBundleTangentOfInfty
 
 /-- `|a - b|² ≤ 2 (|a - c|² + |b - c|²)`. -/
 private lemma enorm_sub_sq_le (a b c : ℝ) :
@@ -438,48 +431,6 @@ theorem exists_lintegral_mul_kernel_le (m : ℕ) {s : ℝ} (hs : 0 ≤ s) {c : �
     _ = _ := by
         rw [ENNReal.ofReal_mul (by norm_num : (0 : ℝ) ≤ 3), ENNReal.ofReal_ofNat]
         ring
-
-/-- **Proposition 2.14** for a complete Riemannian manifold of dimension `m`, where the balls of
-radius `r ≤ r₀` have volume at least `c r^m`. No condition on the injectivity radius is needed. -/
-theorem exists_lintegral_mul_kernel_le_manifold {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    [FiniteDimensional ℝ E] {H : Type*} [TopologicalSpace H] (I : ModelWithCorners ℝ E H)
-    [I.Boundaryless] {M : Type*} [MetricSpace M] [CompleteSpace M] [SecondCountableTopology M]
-    [ChartedSpace H M] [IsManifold I ∞ M] [RiemannianBundle (fun x : M ↦ TangentSpace I x)]
-    [IsContMDiffRiemannianBundle I ∞ E (fun x : M ↦ TangentSpace I x)] [IsRiemannianManifold I M]
-    [MeasurableSpace M] [BorelSpace M] {s : ℝ} (hs : 0 ≤ s) {c r₀ : ℝ} (hc : 0 < c) (hr₀ : 0 < r₀)
-    (hb : ∀ (x : M) (r : ℝ), 0 < r → r ≤ r₀ → ENNReal.ofReal (c * r ^ finrank ℝ E) ≤
-      TauCeti.riemannianVolume I M (Metric.ball x r)) :
-    ∃ C : ℝ, 0 < C ∧ ∀ (K : M → M → ℝ≥0∞) (Λ : ℝ≥0∞), Measurable (Function.uncurry K) →
-      (∀ x y, K x y = K y x) →
-      (∀ x r, 0 < r → r ≤ r₀ → ∫⁻ y in Metric.ball x (2 * r) \ Metric.ball x r, K x y
-        ∂TauCeti.riemannianVolume I M ≤ Λ * ENNReal.ofReal (r ^ (-(2 * s)))) →
-      ∀ g : M → ℝ, Measurable g →
-        ∫⁻ x, ∫⁻ y in Metric.ball x (2 * r₀), ‖g x - g y‖ₑ ^ 2 * K x y
-          ∂TauCeti.riemannianVolume I M ∂TauCeti.riemannianVolume I M ≤
-          ENNReal.ofReal C * Λ * ∫⁻ x, ∫⁻ y, ‖g x - g y‖ₑ ^ 2 /
-            ENNReal.ofReal (dist x y ^ (finrank ℝ E + 2 * s))
-            ∂TauCeti.riemannianVolume I M ∂TauCeti.riemannianVolume I M := by
-  have := TauCeti.Manifold.isGeodesicSpace_of_completeSpace (M := M) I
-  obtain ⟨C, hC, h⟩ := exists_lintegral_mul_kernel_le (finrank ℝ E) hs hc
-  refine ⟨C, hC, fun K Λ hKm hKs hK g hg ↦ ?_⟩
-  have hball (x : M) (r : ℝ) : {y | dist x y < r} = Metric.ball x r := by
-    ext y
-    rw [mem_ofPred_eq, Metric.mem_ball, dist_comm]
-  have hring (x : M) (r : ℝ) : {y | r ≤ dist x y ∧ dist x y < 2 * r} =
-      Metric.ball x (2 * r) \ Metric.ball x r := by
-    ext y
-    rw [mem_ofPred_eq, Set.mem_sdiff, Metric.mem_ball, Metric.mem_ball, dist_comm y x, not_lt,
-      and_comm]
-  have hmid (x y : M) : ∃ z, dist x z = dist x y / 2 ∧ dist z y = dist x y / 2 := by
-    obtain ⟨z, h1, h2⟩ := TauCeti.IsGeodesicSpace.exists_dist_eq_dist_sub (x := x) (y := y)
-      (r := dist x y / 2) (by positivity) (by linarith [dist_nonneg (x := x) (y := y)])
-    exact ⟨z, h1, by rw [h2]; ring⟩
-  have key := h M (TauCeti.riemannianVolume I M) dist continuous_dist.measurable
-    (fun _ _ ↦ dist_nonneg) (fun _ _ ↦ dist_eq_zero.1) dist_comm dist_triangle hmid r₀ hr₀
-    (fun x r hr hrr ↦ by rw [hball]; exact hb x r hr hrr) K Λ hKm hKs
-    (fun x r hr hrr ↦ by rw [hring]; exact hK x r hr hrr) g hg
-  simp only [hball] at key
-  refine key.trans (mul_le_mul_right (lintegral_mono fun x ↦ setLIntegral_le_lintegral _ _) _)
 
 /-- The integral of the kernel `1 / (sin^{d+1}(θ/2) cos^{d-1}(θ/2))` over a dyadic ring. -/
 private lemma exists_lintegral_ring_kernel_le {d : ℕ} (hd : 1 ≤ d) :

@@ -9,15 +9,17 @@ public import LinearStatistics.ManifoldDefs
 public import LinearStatistics.Discrepancy
 public import LinearStatistics.QuadraticForms
 import BeurlingLandau.Manifold.Setup
+import TauCeti.Geometry.Manifold.Riemannian.Geodesic.MetricSegment
+import TauCeti.Geometry.Manifold.Riemannian.VolumeDensity.Volume
 import TauCeti.MeasureTheory.Constructions.BorelSpace.Basic
 
 /-!
 # Propositions 2.1 and 2.14 in elementary terms
 
-`LinearStatistics.Discrepancy` and `LinearStatistics.QuadraticForms` use the Riemannian volume and
-the Laplace–Beltrami operator of Tau Ceti. Here the same results are stated with the definitions of
-`LinearStatistics.ManifoldDefs`, which use only Mathlib: `ae_tendsto_ballDiscrepancy` is
-Proposition 2.1 and `exists_lintegral_mul_kernel_le_riemannian` is Proposition 2.14.
+`LinearStatistics.Discrepancy` uses the Riemannian volume and the Laplace–Beltrami operator of Tau
+Ceti, and `LinearStatistics.QuadraticForms` a measure space with midpoints. Here the results for
+manifolds are stated with the definitions of `LinearStatistics.ManifoldDefs`, which use only
+Mathlib: `ae_tendsto_ballDiscrepancy` is Proposition 2.1 and `exists_lintegral_mul_kernel_le_riemannian` is Proposition 2.14.
 
 The first two sections, which compare the definitions, are adapted from the modules `Manifold`,
 `ManifoldBasic`, `Eigenbasis` and `KernelEstimate` of the formalization of MR4224354.
