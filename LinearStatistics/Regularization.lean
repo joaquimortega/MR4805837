@@ -24,8 +24,6 @@ density theorems that the paper quotes, (8).
   approximation of `∇f / |∇f|` by test fields is needed.
 * SIMPLIFICATION: `lintegral_gradient_regularize_le_totalVar` and
   `tendsto_lintegral_regularize_sub` are lemmas of Tau Ceti.
-* The hypothesis `hp : 1 ≤ p` of `interaction_le_liminf_regularize` is not needed: the proof holds
-  for every `p`. The linter for unused variables reports it.
 * The hypothesis `hf` of `lintegral_gradient_regularize_le` is redundant: if `f` has no weak
   gradient the right-hand side is `∞`, and a weak gradient contains the local integrability of `f`.
 -/
@@ -521,7 +519,7 @@ theorem interaction_regularize_le {f : E → ℝ} (hf : LocallyIntegrable f) {p 
 
 /-- The interaction is lower semicontinuous along the regularizations. -/
 theorem interaction_le_liminf_regularize {f : E → ℝ} (hf : LocallyIntegrable f) {p : ℝ}
-    (hp : 1 ≤ p) {g : ℝ → ℝ≥0∞} (hg : Measurable g) :
+    {g : ℝ → ℝ≥0∞} (hg : Measurable g) :
     interaction p (fun x y ↦ g (dist x y)) f ≤
       liminf (fun n ↦ interaction p (fun x y ↦ g (dist x y)) (regularize f n)) atTop := by
   set c : E → E → ℝ≥0∞ := fun x y ↦ (edist x y ^ p)⁻¹ * g (dist x y) with hc
