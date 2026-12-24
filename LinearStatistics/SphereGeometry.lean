@@ -21,10 +21,8 @@ proof of Proposition 2.15.
 
 ## Implementation notes
 
-* `lintegral_haarRot_circlePoint` holds for every `d`: the hypothesis `1 ≤ d` of its statement is
-  not used.
-* `lintegral_haarRot_flow` holds for every function `F`: the measurability hypothesis of its
-  statement is not used, because translation by `k_t` preserves every lower integral.
+* `lintegral_haarRot_flow` needs no measurability of `F`, because translation by `k_t` preserves
+  every lower integral.
 * SIMPLIFICATION: in the proof of `lintegral_lintegral_sphere` and `lintegral_haarRot_inner` the
   reflection in `(u - v)ᗮ` needs no case distinction for `u = v`, where it is the identity.
 * The rotation `k_t` is `AnalysisToolkit.planeRotation`; its action on `γ(r)` follows from
@@ -154,7 +152,7 @@ theorem measurePreserving_smul (g : Rot d) :
   exact MeasureTheory.measurePreserving_smul g _
 
 /-- The law of `g γ(r)` is the normalized surface measure. -/
-theorem lintegral_haarRot_circlePoint (hd : 1 ≤ d) (r : ℝ) {F : Sph d → ℝ≥0∞} (hF : Measurable F) :
+theorem lintegral_haarRot_circlePoint (r : ℝ) {F : Sph d → ℝ≥0∞} (hF : Measurable F) :
     ∫⁻ g, F (g • circlePoint d r) ∂haarRot d = ∫⁻ x, F x ∂normSphereMeasure d := by
   rw [normSphereMeasure_eq_uniform, ← map_smul_haarProb (circlePoint d r),
     lintegral_map hF (continuous_rot_smul _).measurable]
@@ -162,7 +160,7 @@ theorem lintegral_haarRot_circlePoint (hd : 1 ≤ d) (r : ℝ) {F : Sph d → �
 /-- The geodesic flow is a right multiplication: the law of `(g γ(t), g γ(t+r), g γ'(t))` does not
 depend on `t`. -/
 theorem lintegral_haarRot_flow (hd : 1 ≤ d) (t r : ℝ)
-    {F : Sph d × Sph d × Amb d → ℝ≥0∞} (hF : Measurable F) :
+    (F : Sph d × Sph d × Amb d → ℝ≥0∞) :
     ∫⁻ g, F (g • circlePoint d t, g • circlePoint d (t + r),
         (g : Amb d →L[ℝ] Amb d) (circleTangent d t)) ∂haarRot d =
       ∫⁻ g, F (g • circlePoint d 0, g • circlePoint d r,
@@ -219,7 +217,7 @@ theorem lintegral_lintegral_sphere (hd : 1 ≤ d) {F : Sph d → Sph d → ℝ�
       ∫⁻ y, Φ y ∂normSphereMeasure d := by
     have hG : Measurable fun x ↦ ∫⁻ y, F x y ∂normSphereMeasure d :=
       hF.lintegral_prod_right'
-    rw [← lintegral_haarRot_circlePoint hd 0 hG, hΦ,
+    rw [← lintegral_haarRot_circlePoint 0 hG, hΦ,
       ← lintegral_lintegral_swap (f := fun g y ↦ F (g • e) (g • y)) hm.aemeasurable]
     refine lintegral_congr fun g ↦ ?_
     exact ((measurePreserving_smul g).lintegral_comp
@@ -324,7 +322,7 @@ theorem lintegral_haarRot_inner (hd : 1 ≤ d) {p : ℝ} (hp : 0 < p) {V : Sph d
         lintegral_congr hinner
     _ = ENNReal.ofReal (bbmConst d p) * ∫⁻ x, ‖V x‖ₑ ^ p ∂normSphereMeasure d := by
         rw [lintegral_const_mul' _ _ ENNReal.ofReal_ne_top,
-          he, lintegral_haarRot_circlePoint hd 0 hVm]
+          he, lintegral_haarRot_circlePoint 0 hVm]
 
 /-- The truncated version of `lintegral_haarRot_inner`, for the lower bound. -/
 theorem le_liminf_lintegral_haarRot_inner (hd : 1 ≤ d) {p : ℝ} (hp : 0 < p) {V : Sph d → Amb d}
