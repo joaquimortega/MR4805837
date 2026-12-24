@@ -2,7 +2,7 @@
   "challenge_module": "LinearStatisticsChallenge",
   "solution_module": "LinearStatisticsSolution",
   "theorem_names": [
-    "LinearStatistics.ae_tendsto_discrepancy",
+    "LinearStatistics.ae_tendsto_ballDiscrepancy",
     "LinearStatistics.exists_harmonicSeminormSq_equiv",
     "LinearStatistics.tendsto_evariance_harmonicEnsemble",
     "LinearStatistics.exists_lintegral_enorm_sub_le",
@@ -32,7 +32,7 @@
     "LinearStatistics.tendsto_evariance_bessel",
     "LinearStatistics.tendsto_evariance_count_bessel",
     "LinearStatistics.exists_lintegral_mul_kernel_le",
-    "LinearStatistics.exists_lintegral_mul_kernel_le_manifold",
+    "LinearStatistics.exists_lintegral_mul_kernel_le_riemannian",
     "LinearStatistics.sphereInteraction_le",
     "LinearStatistics.sphereInteraction_one_le",
     "LinearStatistics.tendsto_sphericalMass_one",
