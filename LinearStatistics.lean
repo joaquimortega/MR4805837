@@ -1,6 +1,9 @@
 module
 
 public import LinearStatistics.BesselAsymptotics
+public import LinearStatistics.BesselAsymptotics.Ball
+public import LinearStatistics.BesselAsymptotics.OrderZero
+public import LinearStatistics.BesselAsymptotics.Wave
 public import LinearStatistics.BesselProcess
 public import LinearStatistics.CentralLimit
 public import LinearStatistics.Constants
